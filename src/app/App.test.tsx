@@ -8,6 +8,6 @@ describe("App", () => {
     expect(
       screen.getByRole("heading", { name: "ExhibitionNote" }),
     ).toBeVisible();
-    expect(screen.getByText("鏈湴灞曡绠＄悊")).toBeVisible();
+    expect(screen.getByText("本地展览管理")).toBeVisible();
   });
 });
