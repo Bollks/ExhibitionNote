@@ -5,7 +5,7 @@
   "type": "module",
   "packageManager": "pnpm@11.9.0",
   "scripts": {
-    "dev": "vite --port 1420",
+    "dev": "vite --port 1422",
     "build": "tsc -b && vite build",
     "tauri": "tauri",
     "typecheck": "tsc -b --pretty false",

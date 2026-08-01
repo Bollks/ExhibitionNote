@@ -73,7 +73,7 @@
 - Bundle identifier: `app.exhibitionnote.desktop`
 - Product name: `ExhibitionNote`
 - Main window label/title: `main` / `展览笔记`
-- Development URL: `http://localhost:1420`
+- Development URL: `http://localhost:1422`
 - Rust entry point: `exhibition_note_lib::run()`
 - Initial visible contract: heading `ExhibitionNote` and text `本地展览管理`
 
@@ -129,7 +129,7 @@ The scripts in `package.json` must be:
 ```json
 {
   "scripts": {
-    "dev": "vite --port 1420",
+    "dev": "vite --port 1422",
     "build": "tsc -b && vite build",
     "tauri": "tauri",
     "typecheck": "tsc -b --pretty false",
@@ -570,13 +570,13 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   use: {
-    baseURL: "http://127.0.0.1:1420",
+    baseURL: "http://127.0.0.1:1422",
     browserName: "chromium",
     trace: "retain-on-failure",
   },
   webServer: {
-    command: "pnpm exec vite --host 127.0.0.1 --port 1420",
-    url: "http://127.0.0.1:1420",
+    command: "pnpm exec vite --host 127.0.0.1 --port 1422",
+    url: "http://127.0.0.1:1422",
     reuseExistingServer: false,
   },
 });
