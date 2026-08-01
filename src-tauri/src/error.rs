@@ -1,0 +1,28 @@
+use serde::Serialize;
+use std::collections::BTreeMap;
+use uuid::Uuid;
+
+const VALIDATION_MESSAGE: &str = "请检查输入内容。";
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CommandErrorDto {
+    pub code: String,
+    pub message: String,
+    pub retryable: bool,
+    pub request_id: Uuid,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub field_errors: Option<BTreeMap<String, String>>,
+}
+
+impl CommandErrorDto {
+    pub fn validation(field_errors: BTreeMap<String, String>) -> Self {
+        Self {
+            code: "validation_failed".into(),
+            message: VALIDATION_MESSAGE.into(),
+            retryable: false,
+            request_id: Uuid::now_v7(),
+            field_errors: Some(field_errors),
+        }
+    }
+}

@@ -1,2 +1,58 @@
-.worktrees/
-.superpowers/
+# Local development workspaces
+/.worktrees/
+/.superpowers/
+
+# JavaScript dependencies and generated output
+/node_modules/
+/dist/
+/.vite/
+/.cache/
+*.tsbuildinfo
+
+# Rust and Tauri generated output
+/src-tauri/target/
+/src-tauri/gen/schemas/
+
+# Test output and coverage
+/test-results/
+/playwright-report/
+/blob-report/
+/coverage/
+
+# Logs and diagnostic dumps
+*.log
+*.log.*
+*.pid
+*.dmp
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Local databases and application data
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+/backups/
+/data/
+
+# Editors and operating-system metadata
+/.idea/
+/.vscode/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+.DS_Store
+Thumbs.db
+Desktop.ini

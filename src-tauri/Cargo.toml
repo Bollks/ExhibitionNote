@@ -1,0 +1,24 @@
+[package]
+name = "exhibition-note"
+version = "0.1.0"
+description = "A local exhibition management desktop application"
+authors = ["ExhibitionNote"]
+edition = "2024"
+rust-version = "1.97.1"
+
+[lib]
+name = "exhibition_note_lib"
+crate-type = ["cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.5.1", features = [] }
+
+[dependencies]
+log = "0.4.33"
+serde = { version = "1.0.228", features = ["derive"] }
+tauri = { version = "2.11.1", features = [] }
+tauri-plugin-single-instance = "=2.4.3"
+uuid = { version = "1.20.0", features = ["serde", "v7"] }
+
+[dev-dependencies]
+serde_json = "1.0.149"
