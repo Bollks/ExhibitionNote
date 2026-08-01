@@ -8,7 +8,10 @@ describe("getAppInfo", () => {
   });
 
   it("returns a validated app info response", async () => {
-    invokeMock.mockResolvedValueOnce({ appVersion: "0.1.0", platform: "windows" });
+    invokeMock.mockResolvedValueOnce({
+      appVersion: "0.1.0",
+      platform: "windows",
+    });
 
     await expect(getAppInfo()).resolves.toEqual({
       appVersion: "0.1.0",
@@ -22,7 +25,9 @@ describe("getAppInfo", () => {
     ["unknown failure", new Error("secret internal detail")],
   ])("normalizes %s", async (_name, result) => {
     invokeMock.mockImplementationOnce(() =>
-      result instanceof Error ? Promise.reject(result) : Promise.resolve(result),
+      result instanceof Error
+        ? Promise.reject(result)
+        : Promise.resolve(result),
     );
 
     await expect(getAppInfo()).rejects.toMatchObject({
