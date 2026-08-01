@@ -1,7 +1,7 @@
 {
   "code": "validation_failed",
-  "message": "????????",
+  "message": "请检查输入内容。",
   "retryable": false,
   "requestId": "018f89f0-8904-7cc5-b824-2f540120f25f",
-  "fieldErrors": { "name": "???????" }
+  "fieldErrors": { "name": "名称不能为空。" }
 }

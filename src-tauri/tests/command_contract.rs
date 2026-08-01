@@ -9,11 +9,11 @@ fn serializes_the_shared_command_error_fixture() {
             .expect("shared fixture must be valid JSON");
     let error = CommandErrorDto {
         code: "validation_failed".into(),
-        message: "????????".into(),
+        message: "请检查输入内容。".into(),
         retryable: false,
         request_id: Uuid::parse_str("018f89f0-8904-7cc5-b824-2f540120f25f")
             .expect("fixture request ID must be a UUID"),
-        field_errors: Some(BTreeMap::from([("name".into(), "???????".into())])),
+        field_errors: Some(BTreeMap::from([("name".into(), "名称不能为空。".into())])),
     };
 
     assert_eq!(serde_json::to_value(error).unwrap(), expected);

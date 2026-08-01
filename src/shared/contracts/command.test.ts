@@ -6,7 +6,11 @@ describe("commandErrorSchema", () => {
   it("strictly parses the shared command error fixture", () => {
     const fixture: unknown = JSON.parse(fixtureText);
 
-    expect(commandErrorSchema.parse(fixture)).toEqual(fixture);
+    const parsed = commandErrorSchema.parse(fixture);
+
+    expect(parsed.message).toBe("请检查输入内容。");
+    expect(parsed.fieldErrors?.name).toBe("名称不能为空。");
+    expect(parsed).toEqual(fixture);
   });
 
   it("rejects unknown fields and empty field errors", () => {
