@@ -1,0 +1,17 @@
+[package]
+name = "exhibition-note"
+version = "0.1.0"
+description = "A local exhibition management desktop application"
+authors = ["ExhibitionNote"]
+edition = "2024"
+rust-version = "1.97.1"
+
+[lib]
+name = "exhibition_note_lib"
+crate-type = ["cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.5.1", features = [] }
+
+[dependencies]
+tauri = { version = "2.11.1", features = [] }

@@ -1,0 +1,7 @@
+@import "tailwindcss";
+
+:root {
+  font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  color: #1f2937;
+  background: #f7f5f2;
+}
