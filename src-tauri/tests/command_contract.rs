@@ -18,3 +18,19 @@ fn serializes_the_shared_command_error_fixture() {
 
     assert_eq!(serde_json::to_value(error).unwrap(), expected);
 }
+
+#[test]
+fn omits_field_errors_when_the_command_error_has_no_field_errors() {
+    let error = CommandErrorDto {
+        code: "internal_error".into(),
+        message: "Unable to restore the main window.".into(),
+        retryable: false,
+        request_id: Uuid::parse_str("018f89f0-8904-7cc5-b824-2f540120f25f")
+            .expect("fixture request ID must be a UUID"),
+        field_errors: None,
+    };
+
+    let serialized = serde_json::to_value(error).expect("command error must serialize");
+
+    assert!(serialized.get("fieldErrors").is_none());
+}

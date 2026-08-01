@@ -11,6 +11,7 @@ pub struct CommandErrorDto {
     pub message: String,
     pub retryable: bool,
     pub request_id: Uuid,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub field_errors: Option<BTreeMap<String, String>>,
 }
 

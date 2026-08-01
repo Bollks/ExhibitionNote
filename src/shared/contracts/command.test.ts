@@ -25,4 +25,23 @@ describe("commandErrorSchema", () => {
       }),
     ).toThrow();
   });
+
+  it("accepts omitted field errors and rejects null field errors", () => {
+    const errorWithoutFieldErrors = {
+      code: "internal_error",
+      message: "Unable to restore the main window.",
+      retryable: false,
+      requestId: "018f89f0-8904-7cc5-b824-2f540120f25f",
+    };
+
+    expect(commandErrorSchema.parse(errorWithoutFieldErrors)).toEqual(
+      errorWithoutFieldErrors,
+    );
+    expect(() =>
+      commandErrorSchema.parse({
+        ...errorWithoutFieldErrors,
+        fieldErrors: null,
+      }),
+    ).toThrow();
+  });
 });
