@@ -14,8 +14,10 @@ crate-type = ["cdylib", "rlib"]
 tauri-build = { version = "2.5.1", features = [] }
 
 [dependencies]
+log = "0.4.33"
 serde = { version = "1.0.228", features = ["derive"] }
 tauri = { version = "2.11.1", features = [] }
+tauri-plugin-single-instance = "=2.4.3"
 uuid = { version = "1.20.0", features = ["serde", "v7"] }
 
 [dev-dependencies]
