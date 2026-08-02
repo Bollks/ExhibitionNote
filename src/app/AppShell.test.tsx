@@ -16,7 +16,10 @@ describe("AppShell", () => {
 
   beforeEach(() => {
     invokeMock.mockReset();
-    invokeMock.mockResolvedValue({ appVersion: "0.1.0", platform: "windows" });
+    invokeMock.mockResolvedValue({
+      mode: "ready",
+      generationId: "018f89f0-8904-7cc5-b824-2f540120f25f",
+    });
   });
 
   it("offers the four primary destinations", async () => {
@@ -54,7 +57,7 @@ describe("AppShell", () => {
     );
   });
 
-  it("shows a loading state while application information is loading", () => {
+  it("shows a loading state while startup status is loading", () => {
     invokeMock.mockReturnValue(new Promise(() => undefined));
     renderAppAt("/settings");
 

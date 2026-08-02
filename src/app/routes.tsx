@@ -3,17 +3,28 @@ import { CalendarPage } from "../features/calendar/pages/CalendarPage";
 import { AddExhibitionPage } from "../features/exhibitions/pages/AddExhibitionPage";
 import { ExhibitionListPage } from "../features/exhibitions/pages/ExhibitionListPage";
 import { SettingsPage } from "../features/settings/pages/SettingsPage";
+import { RecoveryRequiredPage } from "../features/settings/pages/RecoveryRequiredPage";
+import type { StartupStatus } from "../shared/contracts/startup";
 import { AppShell, type StartupState } from "./AppShell";
 
 interface AppRoutesProps {
-  startupState: StartupState;
+  startupState: StartupState | StartupStatus;
 }
 
 export function AppRoutes({ startupState }: AppRoutesProps) {
+  if (
+    typeof startupState !== "string" &&
+    startupState.mode === "recovery_required"
+  ) {
+    return <RecoveryRequiredPage reason={startupState.reason} />;
+  }
+
+  const shellState = typeof startupState === "string" ? startupState : "ready";
+
   return (
     <HashRouter>
       <Routes>
-        <Route element={<AppShell startupState={startupState} />}>
+        <Route element={<AppShell startupState={shellState} />}>
           <Route index element={<Navigate replace to="/calendar" />} />
           <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/exhibitions" element={<ExhibitionListPage />} />

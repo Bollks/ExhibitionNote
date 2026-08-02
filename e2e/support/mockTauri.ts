@@ -20,6 +20,28 @@ export function installMockTauri() {
         });
       }
 
+      if (command === "get_startup_status") {
+        return Promise.resolve({
+          mode: "ready",
+          generationId: "018f89f0-8904-7cc5-b824-2f540120f25f",
+        });
+      }
+
+      if (command === "get_app_settings") {
+        return Promise.resolve({
+          defaultTimeZone: "Asia/Shanghai",
+          deepseekModel: "deepseek-v4-flash",
+          backupPolicy: {
+            automaticIntervalHours: 24,
+            dailyRetention: 7,
+            weeklyRetention: 4,
+            safetyRetention: 3,
+          },
+          deepseekNoticeAcknowledged: false,
+          ocrBenchmarkResult: null,
+        });
+      }
+
       throw new Error(`Unexpected Tauri command: ${command}`);
     },
   };

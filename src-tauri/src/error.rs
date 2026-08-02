@@ -25,4 +25,24 @@ impl CommandErrorDto {
             field_errors: Some(field_errors),
         }
     }
+
+    pub fn unavailable(code: &str) -> Self {
+        Self {
+            code: code.into(),
+            message: "当前数据不可用。".into(),
+            retryable: false,
+            request_id: Uuid::now_v7(),
+            field_errors: None,
+        }
+    }
+
+    pub fn persistence(code: &str) -> Self {
+        Self {
+            code: code.into(),
+            message: "设置保存失败。".into(),
+            retryable: true,
+            request_id: Uuid::now_v7(),
+            field_errors: None,
+        }
+    }
 }

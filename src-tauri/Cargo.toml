@@ -11,14 +11,21 @@ name = "exhibition_note_lib"
 crate-type = ["cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2.5.1", features = [] }
+tauri-build = { version = "=2.6.3", features = [] }
 
 [dependencies]
-log = "0.4.33"
-serde = { version = "1.0.228", features = ["derive"] }
-tauri = { version = "2.11.1", features = [] }
+chrono-tz = "=0.10.4"
+log = "=0.4.33"
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.151"
+rusqlite = { version = "=0.37.0", features = ["bundled"] }
+sha2 = "=0.10.9"
+tauri = { version = "=2.11.5", features = [] }
 tauri-plugin-single-instance = "=2.4.3"
-uuid = { version = "1.20.0", features = ["serde", "v7"] }
+tokio = { version = "=1.53.1", features = ["sync"] }
+tokio-rusqlite = "=0.7.0"
+uuid = { version = "=1.24.0", features = ["serde", "v7"] }
 
 [dev-dependencies]
-serde_json = "1.0.149"
+tempfile = "=3.27.0"
+tokio = { version = "=1.53.1", features = ["macros", "rt"] }

@@ -1,11 +1,39 @@
+pub mod app_paths;
 pub mod commands;
+pub mod db;
+pub mod domain;
+pub mod durable_fs;
 pub mod error;
+pub mod generation;
 pub mod logging;
 pub mod single_instance;
+pub mod state;
+pub mod write_gate;
 
-use logging::{SafeEvent, SafeOperation, SafeResultCode, log_safe_event};
+use app_paths::AppPaths;
+use durable_fs::PlatformDurableFs;
+use generation::startup::{RecoveryReason, reconcile_startup};
+use logging::{
+    SafeEvent, SafeOperation, SafeResultCode, flush_log_sink, initialize_disk_sink_after_paths,
+    log_safe_event,
+};
 use std::time::Instant;
 use tauri::Manager;
+
+fn initialize_paths_and_logging(
+    paths: Result<AppPaths, durable_fs::StorageError>,
+) -> Result<AppPaths, RecoveryReason> {
+    match paths {
+        Ok(paths) => {
+            initialize_disk_sink_after_paths(Ok(paths.clone()));
+            Ok(paths)
+        }
+        Err(error) => {
+            initialize_disk_sink_after_paths(Err(error));
+            Err(RecoveryReason::StartupFailed)
+        }
+    }
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -27,7 +55,23 @@ pub fn run() {
                 request_id: uuid::Uuid::now_v7(),
             });
         }))
-        .setup(|_| {
+        .setup(|app| {
+            let runtime =
+                match initialize_paths_and_logging(AppPaths::from_app_handle(app.handle())) {
+                    Ok(paths) => {
+                        match tauri::async_runtime::block_on(reconcile_startup(
+                            &paths,
+                            &PlatformDurableFs,
+                        )) {
+                            Ok(services) => {
+                                state::RuntimeMode::Ready(std::sync::Arc::new(services))
+                            }
+                            Err(error) => state::RuntimeMode::RecoveryRequired(error.reason),
+                        }
+                    }
+                    Err(reason) => state::RuntimeMode::RecoveryRequired(reason),
+                };
+            app.manage(state::AppState::new(runtime));
             log_safe_event(SafeEvent {
                 operation: SafeOperation::AppStart,
                 elapsed_ms: 0,
@@ -36,7 +80,34 @@ pub fn run() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![commands::app::get_app_info])
-        .run(tauri::generate_context!())
-        .expect("error while running ExhibitionNote");
+        .invoke_handler(tauri::generate_handler![
+            commands::app::get_app_info,
+            commands::settings::get_app_settings,
+            commands::settings::update_app_settings,
+            commands::startup::get_startup_status
+        ])
+        .build(tauri::generate_context!())
+        .expect("error while building ExhibitionNote")
+        .run(|_, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                flush_log_sink();
+            }
+        });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn path_resolution_failure_records_only_the_fixed_sink_diagnostic() {
+        let result =
+            initialize_paths_and_logging(Err(durable_fs::StorageError::app_path_unavailable()));
+
+        assert_eq!(result.unwrap_err(), RecoveryReason::StartupFailed);
+        assert_eq!(
+            logging::sink_diagnostic_code(),
+            Some("safe_log_sink_unavailable")
+        );
+    }
 }

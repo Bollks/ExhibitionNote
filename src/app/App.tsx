@@ -1,18 +1,21 @@
 import { useEffect, useState } from "react";
-import { getAppInfo } from "../features/settings/api/appInfo";
+import { getStartupStatus } from "../features/settings/api/startup";
 import { AppRoutes } from "./routes";
 import type { StartupState } from "./AppShell";
+import type { StartupStatus } from "../shared/contracts/startup";
 
 export function App() {
-  const [startupState, setStartupState] = useState<StartupState>("loading");
+  const [startupState, setStartupState] = useState<
+    StartupState | StartupStatus
+  >("loading");
 
   useEffect(() => {
     let active = true;
 
-    void getAppInfo().then(
-      () => {
+    void getStartupStatus().then(
+      (status) => {
         if (active) {
-          setStartupState("ready");
+          setStartupState(status);
         }
       },
       () => {
