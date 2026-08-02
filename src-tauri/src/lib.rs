@@ -1,5 +1,6 @@
 pub mod app_paths;
 pub mod commands;
+pub mod db;
 pub mod durable_fs;
 pub mod error;
 pub mod generation;
