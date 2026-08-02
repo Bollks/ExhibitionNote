@@ -1,6 +1,15 @@
-use exhibition_note_lib::app_paths::test_support;
-use exhibition_note_lib::durable_fs::{DurableFs, StorageError};
-use exhibition_note_lib::logging::{
+#![allow(dead_code)] // This harness compiles the same source modules with their test-only constructor.
+
+#[path = "../src/app_paths.rs"]
+mod app_paths;
+#[path = "../src/durable_fs.rs"]
+mod durable_fs;
+#[path = "../src/logging.rs"]
+mod logging;
+
+use app_paths::AppPaths;
+use durable_fs::{DurableFs, StorageError};
+use logging::{
     DiskLogSink, SafeEvent, SafeOperation, SafeResultCode, initialize_disk_sink_after_paths,
     sink_diagnostic_code,
 };
@@ -23,7 +32,7 @@ fn event(result_code: SafeResultCode) -> SafeEvent {
 
 #[test]
 fn writes_only_json_lines_to_the_owned_logs_path() {
-    let paths = test_support::from_root(
+    let paths = AppPaths::from_test_root(
         std::env::temp_dir().join(format!("exhibition-note-log-test-{}", Uuid::now_v7())),
     );
     let sink = DiskLogSink::new(&paths).unwrap();
@@ -41,7 +50,7 @@ fn writes_only_json_lines_to_the_owned_logs_path() {
 
 #[test]
 fn rotates_at_five_mib_and_never_logs_unreviewed_sentinel() {
-    let paths = test_support::from_root(std::env::temp_dir().join(format!(
+    let paths = AppPaths::from_test_root(std::env::temp_dir().join(format!(
         "exhibition-note-log-rotation-test-{}",
         Uuid::now_v7()
     )));
@@ -79,7 +88,7 @@ fn initialization_failure_exposes_only_the_fixed_in_memory_diagnostic() {
     ));
     fs::create_dir_all(&root).unwrap();
     fs::write(root.join("logs"), b"not-a-directory").unwrap();
-    let paths = test_support::from_root(root);
+    let paths = AppPaths::from_test_root(root);
 
     initialize_disk_sink_after_paths(Ok(paths));
 
@@ -108,7 +117,7 @@ impl DurableFs for CountingDurableFs {
 
 #[test]
 fn synchronizes_error_events_and_orderly_shutdown_through_durable_fs() {
-    let paths = test_support::from_root(
+    let paths = AppPaths::from_test_root(
         std::env::temp_dir().join(format!("exhibition-note-log-sync-test-{}", Uuid::now_v7())),
     );
     let durable_fs = Arc::new(CountingDurableFs::default());

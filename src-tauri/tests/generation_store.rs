@@ -1,9 +1,18 @@
-use exhibition_note_lib::app_paths::{AppPaths, test_support};
-use exhibition_note_lib::durable_fs::{DurableFs, PlatformDurableFs, StorageError};
-use exhibition_note_lib::generation::marker::{
+#![allow(dead_code)] // This harness compiles the same source modules with their test-only constructor.
+
+#[path = "../src/app_paths.rs"]
+mod app_paths;
+#[path = "../src/durable_fs.rs"]
+mod durable_fs;
+#[path = "../src/generation/mod.rs"]
+mod generation;
+
+use app_paths::AppPaths;
+use durable_fs::{DurableFs, PlatformDurableFs, StorageError};
+use generation::marker::{
     ActiveGenerationMarkerV1, MarkerWriteStage, read_active_marker, write_active_marker_with_hook,
 };
-use exhibition_note_lib::generation::startup::{GenerationDiscovery, discover};
+use generation::startup::{GenerationDiscovery, discover};
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
@@ -20,7 +29,7 @@ impl Fixture {
             "exhibition-note-generation-test-{}",
             Uuid::now_v7()
         ));
-        let paths = test_support::from_root(root.clone());
+        let paths = AppPaths::from_test_root(root.clone());
         Self {
             root,
             paths,
@@ -200,6 +209,22 @@ fn publish_new_never_replaces_an_existing_destination() {
     );
     assert_eq!(fs::read(&destination).unwrap(), b"old");
     assert_eq!(fs::read(&source).unwrap(), b"new");
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[test]
+fn publish_new_atomically_publishes_to_an_absent_destination() {
+    let fixture = Fixture::empty();
+    fs::create_dir_all(&fixture.root).unwrap();
+    let source = fixture.root.join("source-absent");
+    let destination = fixture.root.join("destination-absent");
+    fs::write(&source, b"new").unwrap();
+
+    PlatformDurableFs
+        .publish_new(&source, &destination)
+        .expect("supported platform must atomically publish an absent destination");
+    assert!(!source.exists());
+    assert_eq!(fs::read(&destination).unwrap(), b"new");
 }
 
 #[derive(Clone, Copy)]

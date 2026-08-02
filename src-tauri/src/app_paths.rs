@@ -4,6 +4,13 @@ use tauri::Manager;
 use uuid::Uuid;
 
 /// The fixed, app-owned on-disk layout. Production roots come only from Tauri.
+///
+/// ```compile_fail
+/// use exhibition_note_lib::app_paths::AppPaths;
+/// use std::path::PathBuf;
+///
+/// let _ = AppPaths::from_test_root(PathBuf::from("not-available-to-app-code"));
+/// ```
 #[derive(Clone, Debug)]
 pub struct AppPaths {
     pub root: PathBuf,
@@ -52,6 +59,12 @@ impl AppPaths {
         Ok(Self::from_resolved_root(root))
     }
 
+    #[cfg(test)]
+    #[allow(dead_code)] // Integration tests include this source in their own test crate.
+    pub(crate) fn from_test_root(root: PathBuf) -> Self {
+        Self::from_resolved_root(root)
+    }
+
     /// Builds a generation path from a UUID, never an untrusted caller path.
     pub fn generation(&self, id: Uuid) -> GenerationLayout {
         let root = self.generations.join(id.to_string());
@@ -61,18 +74,5 @@ impl AppPaths {
             attachments: root.join("attachments"),
             root,
         }
-    }
-}
-
-/// Integration-test-only root injection. This module is omitted from release builds,
-/// leaving `AppPaths::from_app_handle` as the sole production root constructor.
-#[cfg(debug_assertions)]
-#[doc(hidden)]
-pub mod test_support {
-    use super::AppPaths;
-    use std::path::PathBuf;
-
-    pub fn from_root(root: PathBuf) -> AppPaths {
-        AppPaths::from_resolved_root(root)
     }
 }

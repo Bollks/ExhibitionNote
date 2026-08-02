@@ -132,11 +132,76 @@ fn move_file(source: &Path, destination: &Path, replace: bool) -> Result<(), Sto
 }
 
 #[cfg(not(windows))]
-fn move_file(_source: &Path, _destination: &Path, replace: bool) -> Result<(), StorageError> {
+fn move_file(source: &Path, destination: &Path, replace: bool) -> Result<(), StorageError> {
     if !replace {
-        // `rename` can overwrite a destination after a separate existence check. Until a
-        // platform-specific no-clobber primitive is supplied, fail closed instead.
-        return Err(StorageError::NoReplaceUnsupported);
+        return publish_new_no_replace(source, destination);
     }
-    std::fs::rename(_source, _destination).map_err(Into::into)
+    std::fs::rename(source, destination).map_err(Into::into)
+}
+
+#[cfg(target_os = "linux")]
+fn publish_new_no_replace(source: &Path, destination: &Path) -> Result<(), StorageError> {
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+
+    const AT_FDCWD: i32 = -100;
+    const RENAME_NOREPLACE: u32 = 1;
+    unsafe extern "C" {
+        fn renameat2(
+            olddirfd: i32,
+            oldpath: *const std::ffi::c_char,
+            newdirfd: i32,
+            newpath: *const std::ffi::c_char,
+            flags: u32,
+        ) -> i32;
+    }
+
+    let source = CString::new(source.as_os_str().as_bytes())
+        .map_err(|_| StorageError::NoReplaceUnsupported)?;
+    let destination = CString::new(destination.as_os_str().as_bytes())
+        .map_err(|_| StorageError::NoReplaceUnsupported)?;
+    // SAFETY: both paths are NUL-terminated byte strings valid for this synchronous libc call.
+    if unsafe {
+        renameat2(
+            AT_FDCWD,
+            source.as_ptr(),
+            AT_FDCWD,
+            destination.as_ptr(),
+            RENAME_NOREPLACE,
+        )
+    } != 0
+    {
+        return Err(std::io::Error::last_os_error().into());
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn publish_new_no_replace(source: &Path, destination: &Path) -> Result<(), StorageError> {
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+
+    const RENAME_EXCL: u32 = 0x4;
+    unsafe extern "C" {
+        fn renamex_np(
+            from: *const std::ffi::c_char,
+            to: *const std::ffi::c_char,
+            flags: u32,
+        ) -> i32;
+    }
+
+    let source = CString::new(source.as_os_str().as_bytes())
+        .map_err(|_| StorageError::NoReplaceUnsupported)?;
+    let destination = CString::new(destination.as_os_str().as_bytes())
+        .map_err(|_| StorageError::NoReplaceUnsupported)?;
+    // SAFETY: both paths are NUL-terminated byte strings valid for this synchronous libc call.
+    if unsafe { renamex_np(source.as_ptr(), destination.as_ptr(), RENAME_EXCL) } != 0 {
+        return Err(std::io::Error::last_os_error().into());
+    }
+    Ok(())
+}
+
+#[cfg(all(not(windows), not(any(target_os = "linux", target_os = "macos"))))]
+fn publish_new_no_replace(_source: &Path, _destination: &Path) -> Result<(), StorageError> {
+    Err(StorageError::NoReplaceUnsupported)
 }
