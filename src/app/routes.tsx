@@ -2,6 +2,8 @@ import { HashRouter, Navigate, Route, Routes } from "react-router";
 import { CalendarPage } from "../features/calendar/pages/CalendarPage";
 import { AddExhibitionPage } from "../features/exhibitions/pages/AddExhibitionPage";
 import { ExhibitionListPage } from "../features/exhibitions/pages/ExhibitionListPage";
+import { ExhibitionDetailPage } from "../features/exhibitions/pages/ExhibitionDetailPage";
+import { EditExhibitionPage } from "../features/exhibitions/pages/EditExhibitionPage";
 import { SettingsPage } from "../features/settings/pages/SettingsPage";
 import { RecoveryRequiredPage } from "../features/settings/pages/RecoveryRequiredPage";
 import type { StartupStatus } from "../shared/contracts/startup";
@@ -29,6 +31,11 @@ export function AppRoutes({ startupState }: AppRoutesProps) {
           <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/exhibitions" element={<ExhibitionListPage />} />
           <Route path="/exhibitions/new" element={<AddExhibitionPage />} />
+          <Route path="/exhibitions/:id" element={<ExhibitionDetailPage />} />
+          <Route
+            path="/exhibitions/:id/edit"
+            element={<EditExhibitionPage />}
+          />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate replace to="/calendar" />} />
         </Route>
