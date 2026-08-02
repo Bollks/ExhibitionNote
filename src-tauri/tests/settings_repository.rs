@@ -179,6 +179,81 @@ async fn rejects_unknown_request_keys_and_setting_json_larger_than_64_kib() {
 }
 
 #[tokio::test]
+async fn an_abort_during_a_later_upsert_rolls_back_every_setting_to_the_baseline() {
+    let (_directory, paths, runtime) = runtime().await;
+    let baseline = update_app_settings(
+        &runtime.database,
+        &runtime.write_gate,
+        UpdateAppSettingsRequestDto {
+            default_time_zone: "Europe/Paris".into(),
+            deepseek_model: "baseline-model".into(),
+            backup_policy: BackupPolicyDto {
+                automatic_interval_hours: 24,
+                daily_retention: 20,
+                weekly_retention: 10,
+                safety_retention: 5,
+            },
+            deepseek_notice_acknowledged: true,
+            ocr_benchmark_result: Some(OcrBenchmarkSummaryDto {
+                passed: true,
+                measured_at_ms: 100,
+                report_sha256: "b".repeat(64),
+            }),
+        },
+    )
+    .await
+    .unwrap();
+    runtime.database.close().await.unwrap();
+
+    let database_path = paths.generation(read_active_generation(&paths)).database;
+    let connection = rusqlite::Connection::open(&database_path).unwrap();
+    connection
+        .execute_batch(
+            "CREATE TRIGGER abort_backup_policy_update \
+             BEFORE UPDATE OF value_json ON app_settings \
+             WHEN NEW.key = 'backup_policy' \
+             BEGIN SELECT RAISE(ABORT, 'forced_settings_failure'); END;",
+        )
+        .unwrap();
+    drop(connection);
+
+    let runtime = reconcile_startup(&paths, &PlatformDurableFs).await.unwrap();
+    let error = update_app_settings(
+        &runtime.database,
+        &runtime.write_gate,
+        UpdateAppSettingsRequestDto {
+            default_time_zone: "America/New_York".into(),
+            deepseek_model: "attempted-model".into(),
+            backup_policy: BackupPolicyDto {
+                automatic_interval_hours: 24,
+                daily_retention: 30,
+                weekly_retention: 15,
+                safety_retention: 7,
+            },
+            deepseek_notice_acknowledged: false,
+            ocr_benchmark_result: None,
+        },
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(error.code(), "settings_persistence_failed");
+    runtime.database.close().await.unwrap();
+
+    let connection = rusqlite::Connection::open(&database_path).unwrap();
+    connection
+        .execute_batch("DROP TRIGGER abort_backup_policy_update;")
+        .unwrap();
+    drop(connection);
+
+    let restarted = reconcile_startup(&paths, &PlatformDurableFs).await.unwrap();
+    assert_eq!(
+        get_app_settings(&restarted.database).await.unwrap(),
+        baseline
+    );
+    restarted.database.close().await.unwrap();
+}
+
+#[tokio::test]
 async fn saved_settings_survive_close_and_reopen_of_the_active_generation() {
     let (_directory, paths, runtime) = runtime().await;
     let request = UpdateAppSettingsRequestDto {

@@ -19,3 +19,8 @@
 
 - `chrono-tz = 0.10.4` was locked with `phf 0.12.1` / `phf_shared 0.12.1`.
 - Dependency retrieval used the process-only `CARGO_HTTP_PROXY=http://127.0.0.1:7890`; no global proxy settings were changed.
+
+## Review fix: transaction rollback
+
+- Added a repository integration regression that first inserts all five non-default baseline values through the public update API, then installs a temporary `BEFORE UPDATE` trigger which raises `ABORT` on the later `backup_policy` upsert.
+- The attempted public update returns `settings_persistence_failed`; after removing the trigger, closing, and reopening the active generation, the public read API returns the complete original baseline. This proves the `IMMEDIATE` transaction rolls back earlier upserts as well as the failing one.
