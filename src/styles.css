@@ -320,11 +320,14 @@ button:disabled {
 }
 .calendar-event-content {
   display: flex;
+  width: 100%;
+  min-width: 0;
   gap: 0.35rem;
   align-items: center;
   overflow: hidden;
 }
 .calendar-event-content > span:first-child {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

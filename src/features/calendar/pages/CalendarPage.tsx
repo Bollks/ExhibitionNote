@@ -1,7 +1,10 @@
 import FullCalendar, { type EventInput } from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/react/daygrid";
 import zhCnLocale from "@fullcalendar/react/locales/zh-cn";
+import classicThemePlugin from "@fullcalendar/react/themes/classic";
 import "@fullcalendar/react/skeleton.css";
+import "@fullcalendar/react/themes/classic/theme.css";
+import "@fullcalendar/react/themes/classic/palette.css";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import {
@@ -91,7 +94,7 @@ export function CalendarPage() {
           }}
           initialView="dayGridMonth"
           locale={zhCnLocale}
-          plugins={[dayGridPlugin]}
+          plugins={[dayGridPlugin, classicThemePlugin]}
         />
       </div>
       <UndatedExhibitions items={undated} />
