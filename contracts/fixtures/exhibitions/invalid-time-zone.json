@@ -1,0 +1,25 @@
+{
+  "request": {
+    "exhibition": {
+      "name": "错误时区展览",
+      "dateKind": "unknown",
+      "startDate": null,
+      "endDateInclusive": null,
+      "timeZone": "Mars/Olympus",
+      "venueName": null,
+      "address": null,
+      "openingHoursText": null,
+      "ticketPriceText": null,
+      "originalText": "",
+      "sourceUrl": null,
+      "notes": null
+    },
+    "provenance": { "kind": "manual" },
+    "sourceImageDraftIds": []
+  },
+  "expected": {
+    "accepted": false,
+    "field": "timeZone",
+    "code": "invalid_time_zone"
+  }
+}

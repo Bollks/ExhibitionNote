@@ -1,0 +1,21 @@
+{
+  "request": {
+    "exhibition": {
+      "name": "独立出版市集",
+      "dateKind": "single_day",
+      "startDate": "2026-09-12",
+      "endDateInclusive": "2026-09-12",
+      "timeZone": "Asia/Shanghai",
+      "venueName": "西岸艺术中心",
+      "address": null,
+      "openingHoursText": "11:00–20:00",
+      "ticketPriceText": "免费",
+      "originalText": "",
+      "sourceUrl": null,
+      "notes": "仅开放一天"
+    },
+    "provenance": { "kind": "manual" },
+    "sourceImageDraftIds": []
+  },
+  "expected": { "accepted": true }
+}

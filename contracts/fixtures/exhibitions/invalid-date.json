@@ -1,0 +1,25 @@
+{
+  "request": {
+    "exhibition": {
+      "name": "不存在日期的展览",
+      "dateKind": "single_day",
+      "startDate": "2026-02-30",
+      "endDateInclusive": "2026-02-30",
+      "timeZone": "Asia/Shanghai",
+      "venueName": null,
+      "address": null,
+      "openingHoursText": null,
+      "ticketPriceText": null,
+      "originalText": "",
+      "sourceUrl": null,
+      "notes": null
+    },
+    "provenance": { "kind": "manual" },
+    "sourceImageDraftIds": []
+  },
+  "expected": {
+    "accepted": false,
+    "field": "startDate",
+    "code": "invalid_date"
+  }
+}
