@@ -1,0 +1,21 @@
+{
+  "request": {
+    "exhibition": {
+      "name": "待公布展期的摄影展",
+      "dateKind": "unknown",
+      "startDate": null,
+      "endDateInclusive": null,
+      "timeZone": "Asia/Tokyo",
+      "venueName": null,
+      "address": null,
+      "openingHoursText": null,
+      "ticketPriceText": null,
+      "originalText": "主办方尚未公布展期。",
+      "sourceUrl": null,
+      "notes": null
+    },
+    "provenance": { "kind": "manual" },
+    "sourceImageDraftIds": []
+  },
+  "expected": { "accepted": true }
+}

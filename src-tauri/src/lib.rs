@@ -1,4 +1,5 @@
 pub mod app_paths;
+pub mod clock;
 pub mod commands;
 pub mod db;
 pub mod domain;
@@ -6,6 +7,7 @@ pub mod durable_fs;
 pub mod error;
 pub mod generation;
 pub mod logging;
+pub mod services;
 pub mod single_instance;
 pub mod state;
 pub mod write_gate;
@@ -82,6 +84,14 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::app::get_app_info,
+            commands::exhibitions::create_confirmed_exhibition,
+            commands::exhibitions::get_exhibition,
+            commands::exhibitions::list_exhibitions,
+            commands::exhibitions::list_calendar_exhibitions,
+            commands::exhibitions::update_exhibition,
+            commands::exhibitions::set_exhibition_lifecycle,
+            commands::exhibitions::set_exhibition_archived,
+            commands::exhibitions::delete_exhibition,
             commands::settings::get_app_settings,
             commands::settings::update_app_settings,
             commands::startup::get_startup_status

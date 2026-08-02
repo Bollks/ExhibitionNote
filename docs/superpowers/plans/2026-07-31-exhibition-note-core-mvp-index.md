@@ -42,9 +42,9 @@
 
 第 4 份计划依赖第 3 份计划的正式创建事务。第 5 份计划依赖第 4 份计划的候选/确认流程，以及第 2、3 份计划的附件表与创建事务。第 6 份计划建立后，才允许新增第二条及后续数据库迁移。第 7 份计划的任何导入写入必须先成功调用第 6 份计划的 `pre_import` 备份。
 
-- [ ] [01 — Foundation and Application Shell](2026-07-31-exhibition-note-01-foundation-shell.md)
-- [ ] [02 — Durable Local Data Core](2026-07-31-exhibition-note-02-local-data-core.md)
-- [ ] [03 — Exhibition Management and Calendar](2026-07-31-exhibition-note-03-exhibition-calendar.md)
+- [x] [01 — Foundation and Application Shell](2026-07-31-exhibition-note-01-foundation-shell.md)
+- [x] [02 — Durable Local Data Core](2026-07-31-exhibition-note-02-local-data-core.md)
+- [x] [03 — Exhibition Management and Calendar](2026-07-31-exhibition-note-03-exhibition-calendar.md)
 - [ ] [04 — DeepSeek Extraction and Confirmation](2026-07-31-exhibition-note-04-deepseek-confirmation.md)
 - [ ] [05 — Conditional Local OCR](2026-07-31-exhibition-note-05-conditional-ocr.md)
 - [ ] [06 — Backup and Restore](2026-07-31-exhibition-note-06-backup-restore.md)

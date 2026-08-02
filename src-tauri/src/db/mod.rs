@@ -1,4 +1,5 @@
 mod connection;
+pub mod exhibition_repository;
 mod migrations;
 mod schema_v1;
 pub mod settings_repository;

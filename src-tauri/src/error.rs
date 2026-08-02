@@ -16,6 +16,16 @@ pub struct CommandErrorDto {
 }
 
 impl CommandErrorDto {
+    pub fn business(code: &str, message: &str, retryable: bool) -> Self {
+        Self {
+            code: code.into(),
+            message: message.into(),
+            retryable,
+            request_id: Uuid::now_v7(),
+            field_errors: None,
+        }
+    }
+
     pub fn validation(field_errors: BTreeMap<String, String>) -> Self {
         Self {
             code: "validation_failed".into(),
@@ -37,12 +47,6 @@ impl CommandErrorDto {
     }
 
     pub fn persistence(code: &str) -> Self {
-        Self {
-            code: code.into(),
-            message: "设置保存失败。".into(),
-            retryable: true,
-            request_id: Uuid::now_v7(),
-            field_errors: None,
-        }
+        Self::business(code, "设置保存失败。", true)
     }
 }

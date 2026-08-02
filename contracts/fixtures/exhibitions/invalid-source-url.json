@@ -1,0 +1,25 @@
+{
+  "request": {
+    "exhibition": {
+      "name": "错误来源链接展览",
+      "dateKind": "unknown",
+      "startDate": null,
+      "endDateInclusive": null,
+      "timeZone": "Asia/Shanghai",
+      "venueName": null,
+      "address": null,
+      "openingHoursText": null,
+      "ticketPriceText": null,
+      "originalText": "",
+      "sourceUrl": "ftp://example.com/exhibition",
+      "notes": null
+    },
+    "provenance": { "kind": "manual" },
+    "sourceImageDraftIds": []
+  },
+  "expected": {
+    "accepted": false,
+    "field": "sourceUrl",
+    "code": "invalid_source_url"
+  }
+}
