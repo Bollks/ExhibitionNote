@@ -1,11 +1,17 @@
-#![allow(dead_code)] // This harness compiles the same source modules with their test-only constructor.
+#![allow(dead_code, unused_imports)] // This harness compiles the same source modules with their test-only constructor.
 
 #[path = "../src/app_paths.rs"]
 mod app_paths;
+#[path = "../src/db/mod.rs"]
+mod db;
 #[path = "../src/durable_fs.rs"]
 mod durable_fs;
 #[path = "../src/generation/mod.rs"]
 mod generation;
+#[path = "../src/state.rs"]
+mod state;
+#[path = "../src/write_gate.rs"]
+mod write_gate;
 
 use app_paths::AppPaths;
 use durable_fs::{DurableFs, PlatformDurableFs, StorageError};

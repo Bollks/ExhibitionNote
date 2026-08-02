@@ -11,7 +11,10 @@ describe("App", () => {
   beforeEach(() => {
     window.location.hash = "/";
     invokeMock.mockReset();
-    invokeMock.mockResolvedValue({ appVersion: "0.1.0", platform: "windows" });
+    invokeMock.mockResolvedValue({
+      mode: "ready",
+      generationId: "018f89f0-8904-7cc5-b824-2f540120f25f",
+    });
   });
 
   it("redirects the root route to the calendar", async () => {

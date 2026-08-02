@@ -6,8 +6,12 @@ pub mod error;
 pub mod generation;
 pub mod logging;
 pub mod single_instance;
+pub mod state;
+pub mod write_gate;
 
 use app_paths::AppPaths;
+use durable_fs::PlatformDurableFs;
+use generation::startup::{RecoveryReason, reconcile_startup};
 use logging::{
     SafeEvent, SafeOperation, SafeResultCode, flush_log_sink, initialize_disk_sink_after_paths,
     log_safe_event,
@@ -36,7 +40,20 @@ pub fn run() {
             });
         }))
         .setup(|app| {
-            initialize_disk_sink_after_paths(AppPaths::from_app_handle(app.handle()));
+            let runtime = match AppPaths::from_app_handle(app.handle()) {
+                Ok(paths) => {
+                    initialize_disk_sink_after_paths(Ok(paths.clone()));
+                    match tauri::async_runtime::block_on(reconcile_startup(
+                        &paths,
+                        &PlatformDurableFs,
+                    )) {
+                        Ok(services) => state::RuntimeMode::Ready(std::sync::Arc::new(services)),
+                        Err(error) => state::RuntimeMode::RecoveryRequired(error.reason),
+                    }
+                }
+                Err(_) => state::RuntimeMode::RecoveryRequired(RecoveryReason::StartupFailed),
+            };
+            app.manage(state::AppState::new(runtime));
             log_safe_event(SafeEvent {
                 operation: SafeOperation::AppStart,
                 elapsed_ms: 0,
@@ -45,7 +62,10 @@ pub fn run() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![commands::app::get_app_info])
+        .invoke_handler(tauri::generate_handler![
+            commands::app::get_app_info,
+            commands::startup::get_startup_status
+        ])
         .build(tauri::generate_context!())
         .expect("error while building ExhibitionNote")
         .run(|_, event| {
