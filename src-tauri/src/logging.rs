@@ -1,9 +1,10 @@
 use crate::app_paths::AppPaths;
-use crate::durable_fs::StorageError;
+use crate::durable_fs::{DurableFs, PlatformDurableFs, StorageError};
 use serde::Serialize;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::{Mutex, OnceLock};
 use uuid::Uuid;
 
@@ -34,22 +35,31 @@ pub struct SafeEvent {
     pub request_id: Uuid,
 }
 
-#[derive(Debug)]
 pub struct DiskLogSink {
     logs: PathBuf,
     current: PathBuf,
     previous: PathBuf,
     write_lock: Mutex<()>,
+    durable_fs: Arc<dyn DurableFs>,
 }
 
 impl DiskLogSink {
     pub fn new(paths: &AppPaths) -> Result<Self, StorageError> {
+        Self::with_durable_fs(paths, Arc::new(PlatformDurableFs))
+    }
+
+    /// Allows focused tests to observe the required durability boundaries.
+    pub fn with_durable_fs(
+        paths: &AppPaths,
+        durable_fs: Arc<dyn DurableFs>,
+    ) -> Result<Self, StorageError> {
         fs::create_dir_all(&paths.logs)?;
         Ok(Self {
             current: paths.logs.join("events.jsonl"),
             previous: paths.logs.join("events.previous.jsonl"),
             logs: paths.logs.clone(),
             write_lock: Mutex::new(()),
+            durable_fs,
         })
     }
 
@@ -74,7 +84,7 @@ impl DiskLogSink {
             .open(&self.current)?;
         file.write_all(&line)?;
         if matches!(event.result_code, SafeResultCode::InternalError) {
-            file.flush()?;
+            self.durable_fs.flush_file(&file)?;
         }
         Ok(())
     }
@@ -85,10 +95,8 @@ impl DiskLogSink {
             .lock()
             .expect("log write mutex must not be poisoned");
         if self.current.exists() {
-            OpenOptions::new()
-                .append(true)
-                .open(&self.current)?
-                .flush()?;
+            let file = OpenOptions::new().append(true).open(&self.current)?;
+            self.durable_fs.flush_file(&file)?;
         }
         Ok(())
     }
@@ -116,11 +124,28 @@ fn sink_failed() -> &'static std::sync::atomic::AtomicBool {
 }
 
 pub fn initialize_disk_sink(paths: &AppPaths) -> Result<(), StorageError> {
-    let sink = DiskLogSink::new(paths)?;
-    *configured_sink()
-        .lock()
-        .expect("log sink mutex must not be poisoned") = Some(sink);
-    Ok(())
+    match DiskLogSink::new(paths) {
+        Ok(sink) => {
+            *configured_sink()
+                .lock()
+                .expect("log sink mutex must not be poisoned") = Some(sink);
+            Ok(())
+        }
+        Err(error) => {
+            record_sink_failure();
+            Err(error)
+        }
+    }
+}
+
+/// Resolves setup failures to a fixed in-memory code and leaves startup usable.
+pub fn initialize_disk_sink_after_paths(paths: Result<AppPaths, StorageError>) {
+    match paths {
+        Ok(paths) => {
+            let _ = initialize_disk_sink(&paths);
+        }
+        Err(_) => record_sink_failure(),
+    }
 }
 
 pub fn flush_log_sink() {
@@ -130,8 +155,12 @@ pub fn flush_log_sink() {
         .as_ref()
         && sink.flush().is_err()
     {
-        sink_failed().store(true, std::sync::atomic::Ordering::Relaxed);
+        record_sink_failure();
     }
+}
+
+fn record_sink_failure() {
+    sink_failed().store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
 pub fn sink_diagnostic_code() -> Option<&'static str> {
@@ -173,6 +202,6 @@ pub fn log_safe_event(event: SafeEvent) {
         .as_ref()
         .map(|sink| sink.record(event));
     if matches!(write_result, Some(Err(_))) {
-        sink_failed().store(true, std::sync::atomic::Ordering::Relaxed);
+        record_sink_failure();
     }
 }

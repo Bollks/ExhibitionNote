@@ -8,6 +8,7 @@ pub enum StorageError {
     Json(serde_json::Error),
     InvalidMarker,
     AppPathUnavailable,
+    NoReplaceUnsupported,
     Injected,
 }
 
@@ -27,6 +28,9 @@ impl fmt::Display for StorageError {
             Self::Json(error) => write!(formatter, "storage JSON failure: {error}"),
             Self::InvalidMarker => formatter.write_str("invalid active generation marker"),
             Self::AppPathUnavailable => formatter.write_str("app local data path unavailable"),
+            Self::NoReplaceUnsupported => {
+                formatter.write_str("platform cannot safely publish without replacement")
+            }
             Self::Injected => formatter.write_str("injected storage failure"),
         }
     }
@@ -128,13 +132,11 @@ fn move_file(source: &Path, destination: &Path, replace: bool) -> Result<(), Sto
 }
 
 #[cfg(not(windows))]
-fn move_file(source: &Path, destination: &Path, replace: bool) -> Result<(), StorageError> {
-    if !replace && destination.exists() {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::AlreadyExists,
-            "destination already exists",
-        )
-        .into());
+fn move_file(_source: &Path, _destination: &Path, replace: bool) -> Result<(), StorageError> {
+    if !replace {
+        // `rename` can overwrite a destination after a separate existence check. Until a
+        // platform-specific no-clobber primitive is supplied, fail closed instead.
+        return Err(StorageError::NoReplaceUnsupported);
     }
-    std::fs::rename(source, destination).map_err(Into::into)
+    std::fs::rename(_source, _destination).map_err(Into::into)
 }

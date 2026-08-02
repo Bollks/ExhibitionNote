@@ -26,8 +26,7 @@ pub struct GenerationLayout {
 }
 
 impl AppPaths {
-    /// Test-only roots are injected through this constructor. It never creates files.
-    pub fn from_root(root: PathBuf) -> Self {
+    fn from_resolved_root(root: PathBuf) -> Self {
         let store = root.join("store");
         let generations = store.join("generations");
         Self {
@@ -50,7 +49,7 @@ impl AppPaths {
             .path()
             .app_local_data_dir()
             .map_err(|_| StorageError::app_path_unavailable())?;
-        Ok(Self::from_root(root))
+        Ok(Self::from_resolved_root(root))
     }
 
     /// Builds a generation path from a UUID, never an untrusted caller path.
@@ -62,5 +61,18 @@ impl AppPaths {
             attachments: root.join("attachments"),
             root,
         }
+    }
+}
+
+/// Integration-test-only root injection. This module is omitted from release builds,
+/// leaving `AppPaths::from_app_handle` as the sole production root constructor.
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub mod test_support {
+    use super::AppPaths;
+    use std::path::PathBuf;
+
+    pub fn from_root(root: PathBuf) -> AppPaths {
+        AppPaths::from_resolved_root(root)
     }
 }

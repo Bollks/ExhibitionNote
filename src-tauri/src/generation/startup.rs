@@ -62,8 +62,22 @@ fn valid_generation(layout: &GenerationLayout) -> bool {
     };
     metadata.is_dir()
         && !is_reparse_point(&metadata)
-        && layout.database.is_file()
-        && layout.attachments.is_dir()
+        && expected_file(&layout.database)
+        && expected_directory(&layout.attachments)
+}
+
+fn expected_file(path: &std::path::Path) -> bool {
+    let Ok(metadata) = fs::symlink_metadata(path) else {
+        return false;
+    };
+    metadata.is_file() && !is_reparse_point(&metadata)
+}
+
+fn expected_directory(path: &std::path::Path) -> bool {
+    let Ok(metadata) = fs::symlink_metadata(path) else {
+        return false;
+    };
+    metadata.is_dir() && !is_reparse_point(&metadata)
 }
 
 #[cfg(windows)]

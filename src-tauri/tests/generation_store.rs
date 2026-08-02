@@ -1,5 +1,5 @@
-use exhibition_note_lib::app_paths::AppPaths;
-use exhibition_note_lib::durable_fs::{DurableFs, StorageError};
+use exhibition_note_lib::app_paths::{AppPaths, test_support};
+use exhibition_note_lib::durable_fs::{DurableFs, PlatformDurableFs, StorageError};
 use exhibition_note_lib::generation::marker::{
     ActiveGenerationMarkerV1, MarkerWriteStage, read_active_marker, write_active_marker_with_hook,
 };
@@ -20,7 +20,7 @@ impl Fixture {
             "exhibition-note-generation-test-{}",
             Uuid::now_v7()
         ));
-        let paths = AppPaths::from_root(root.clone());
+        let paths = test_support::from_root(root.clone());
         Self {
             root,
             paths,
@@ -149,6 +149,57 @@ fn rejects_invalid_or_ambiguous_marker_states() {
         fixture.discover(),
         GenerationDiscovery::RecoveryRequired(_)
     ));
+}
+
+#[cfg(windows)]
+#[test]
+fn rejects_reparse_point_database_and_attachments_children() {
+    use std::os::windows::fs::{symlink_dir, symlink_file};
+
+    let (database_fixture, database_id) = Fixture::with_valid_marker();
+    let database = database_fixture.paths.generation(database_id).database;
+    let database_target = database_fixture.root.join("outside-database.sqlite3");
+    fs::write(&database_target, b"outside").unwrap();
+    fs::remove_file(&database).unwrap();
+    if symlink_file(&database_target, &database).is_ok() {
+        assert!(matches!(
+            database_fixture.discover(),
+            GenerationDiscovery::RecoveryRequired(_)
+        ));
+    }
+
+    let (attachments_fixture, attachments_id) = Fixture::with_valid_marker();
+    let attachments = attachments_fixture
+        .paths
+        .generation(attachments_id)
+        .attachments;
+    let attachments_target = attachments_fixture.root.join("outside-attachments");
+    fs::create_dir(&attachments_target).unwrap();
+    fs::remove_dir(&attachments).unwrap();
+    if symlink_dir(&attachments_target, &attachments).is_ok() {
+        assert!(matches!(
+            attachments_fixture.discover(),
+            GenerationDiscovery::RecoveryRequired(_)
+        ));
+    }
+}
+
+#[test]
+fn publish_new_never_replaces_an_existing_destination() {
+    let fixture = Fixture::empty();
+    fs::create_dir_all(&fixture.root).unwrap();
+    let source = fixture.root.join("source");
+    let destination = fixture.root.join("destination");
+    fs::write(&source, b"new").unwrap();
+    fs::write(&destination, b"old").unwrap();
+
+    assert!(
+        PlatformDurableFs
+            .publish_new(&source, &destination)
+            .is_err()
+    );
+    assert_eq!(fs::read(&destination).unwrap(), b"old");
+    assert_eq!(fs::read(&source).unwrap(), b"new");
 }
 
 #[derive(Clone, Copy)]

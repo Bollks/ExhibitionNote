@@ -8,7 +8,8 @@ pub mod single_instance;
 
 use app_paths::AppPaths;
 use logging::{
-    SafeEvent, SafeOperation, SafeResultCode, flush_log_sink, initialize_disk_sink, log_safe_event,
+    SafeEvent, SafeOperation, SafeResultCode, flush_log_sink, initialize_disk_sink_after_paths,
+    log_safe_event,
 };
 use std::time::Instant;
 use tauri::Manager;
@@ -34,9 +35,7 @@ pub fn run() {
             });
         }))
         .setup(|app| {
-            if let Ok(paths) = AppPaths::from_app_handle(app.handle()) {
-                let _ = initialize_disk_sink(&paths);
-            }
+            initialize_disk_sink_after_paths(AppPaths::from_app_handle(app.handle()));
             log_safe_event(SafeEvent {
                 operation: SafeOperation::AppStart,
                 elapsed_ms: 0,

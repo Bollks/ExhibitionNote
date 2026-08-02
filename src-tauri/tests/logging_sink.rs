@@ -1,8 +1,15 @@
-use exhibition_note_lib::app_paths::AppPaths;
-use exhibition_note_lib::logging::{DiskLogSink, SafeEvent, SafeOperation, SafeResultCode};
+use exhibition_note_lib::app_paths::test_support;
+use exhibition_note_lib::durable_fs::{DurableFs, StorageError};
+use exhibition_note_lib::logging::{
+    DiskLogSink, SafeEvent, SafeOperation, SafeResultCode, initialize_disk_sink_after_paths,
+    sink_diagnostic_code,
+};
 use serde_json::Value;
 use std::fs;
 use std::fs::File;
+use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use uuid::Uuid;
 
 fn event(result_code: SafeResultCode) -> SafeEvent {
@@ -16,7 +23,7 @@ fn event(result_code: SafeResultCode) -> SafeEvent {
 
 #[test]
 fn writes_only_json_lines_to_the_owned_logs_path() {
-    let paths = AppPaths::from_root(
+    let paths = test_support::from_root(
         std::env::temp_dir().join(format!("exhibition-note-log-test-{}", Uuid::now_v7())),
     );
     let sink = DiskLogSink::new(&paths).unwrap();
@@ -34,7 +41,7 @@ fn writes_only_json_lines_to_the_owned_logs_path() {
 
 #[test]
 fn rotates_at_five_mib_and_never_logs_unreviewed_sentinel() {
-    let paths = AppPaths::from_root(std::env::temp_dir().join(format!(
+    let paths = test_support::from_root(std::env::temp_dir().join(format!(
         "exhibition-note-log-rotation-test-{}",
         Uuid::now_v7()
     )));
@@ -62,4 +69,53 @@ fn rotates_at_five_mib_and_never_logs_unreviewed_sentinel() {
         fs::read_to_string(paths.logs.join("events.previous.jsonl")).unwrap()
     );
     assert!(!combined.contains("SENTINEL_DO_NOT_LOG_0e7ca5"));
+}
+
+#[test]
+fn initialization_failure_exposes_only_the_fixed_in_memory_diagnostic() {
+    let root = std::env::temp_dir().join(format!(
+        "exhibition-note-log-init-failure-{}",
+        Uuid::now_v7()
+    ));
+    fs::create_dir_all(&root).unwrap();
+    fs::write(root.join("logs"), b"not-a-directory").unwrap();
+    let paths = test_support::from_root(root);
+
+    initialize_disk_sink_after_paths(Ok(paths));
+
+    assert_eq!(sink_diagnostic_code(), Some("safe_log_sink_unavailable"));
+}
+
+#[derive(Default)]
+struct CountingDurableFs {
+    flushes: AtomicUsize,
+}
+
+impl DurableFs for CountingDurableFs {
+    fn flush_file(&self, _file: &File) -> Result<(), StorageError> {
+        self.flushes.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    }
+
+    fn publish_new(&self, _source: &Path, _destination: &Path) -> Result<(), StorageError> {
+        Ok(())
+    }
+
+    fn replace_atomically(&self, _source: &Path, _destination: &Path) -> Result<(), StorageError> {
+        Ok(())
+    }
+}
+
+#[test]
+fn synchronizes_error_events_and_orderly_shutdown_through_durable_fs() {
+    let paths = test_support::from_root(
+        std::env::temp_dir().join(format!("exhibition-note-log-sync-test-{}", Uuid::now_v7())),
+    );
+    let durable_fs = Arc::new(CountingDurableFs::default());
+    let sink = DiskLogSink::with_durable_fs(&paths, durable_fs.clone()).unwrap();
+
+    sink.record(event(SafeResultCode::InternalError)).unwrap();
+    assert_eq!(durable_fs.flushes.load(Ordering::SeqCst), 1);
+    sink.flush().unwrap();
+    assert_eq!(durable_fs.flushes.load(Ordering::SeqCst), 2);
 }
