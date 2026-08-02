@@ -1,9 +1,15 @@
+pub mod app_paths;
 pub mod commands;
+pub mod durable_fs;
 pub mod error;
+pub mod generation;
 pub mod logging;
 pub mod single_instance;
 
-use logging::{SafeEvent, SafeOperation, SafeResultCode, log_safe_event};
+use app_paths::AppPaths;
+use logging::{
+    SafeEvent, SafeOperation, SafeResultCode, flush_log_sink, initialize_disk_sink, log_safe_event,
+};
 use std::time::Instant;
 use tauri::Manager;
 
@@ -27,7 +33,10 @@ pub fn run() {
                 request_id: uuid::Uuid::now_v7(),
             });
         }))
-        .setup(|_| {
+        .setup(|app| {
+            if let Ok(paths) = AppPaths::from_app_handle(app.handle()) {
+                let _ = initialize_disk_sink(&paths);
+            }
             log_safe_event(SafeEvent {
                 operation: SafeOperation::AppStart,
                 elapsed_ms: 0,
@@ -37,6 +46,11 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![commands::app::get_app_info])
-        .run(tauri::generate_context!())
-        .expect("error while running ExhibitionNote");
+        .build(tauri::generate_context!())
+        .expect("error while building ExhibitionNote")
+        .run(|_, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                flush_log_sink();
+            }
+        });
 }
