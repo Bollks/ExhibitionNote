@@ -109,6 +109,134 @@ async fn creates_and_reopens_a_complete_record() {
 }
 
 #[tokio::test]
+async fn native_generation_restart_preserves_the_stage_three_acceptance_set() {
+    let directory = tempdir().unwrap();
+    let paths = AppPaths::from_test_root(directory.path().join("data"));
+    let runtime = reconcile_startup(&paths, &PlatformDurableFs).await.unwrap();
+    let cases = [
+        (
+            "018f89f0-8904-7cc5-b824-2f540120f201",
+            "日期待定",
+            DateKind::Unknown,
+            None,
+            None,
+        ),
+        (
+            "018f89f0-8904-7cc5-b824-2f540120f202",
+            "单日展",
+            DateKind::SingleDay,
+            Some("2026-08-02"),
+            Some("2026-08-02"),
+        ),
+        (
+            "018f89f0-8904-7cc5-b824-2f540120f203",
+            "跨月展",
+            DateKind::Range,
+            Some("2026-07-30"),
+            Some("2026-08-03"),
+        ),
+        (
+            "018f89f0-8904-7cc5-b824-2f540120f204",
+            "跨年展",
+            DateKind::Range,
+            Some("2026-12-30"),
+            Some("2027-01-03"),
+        ),
+        (
+            "018f89f0-8904-7cc5-b824-2f540120f205",
+            "同期展甲",
+            DateKind::Range,
+            Some("2026-08-02"),
+            Some("2026-08-06"),
+        ),
+        (
+            "018f89f0-8904-7cc5-b824-2f540120f206",
+            "同期展乙",
+            DateKind::Range,
+            Some("2026-08-02"),
+            Some("2026-08-06"),
+        ),
+        (
+            "018f89f0-8904-7cc5-b824-2f540120f207",
+            "已取消展",
+            DateKind::Range,
+            Some("2026-08-01"),
+            Some("2026-08-10"),
+        ),
+        (
+            "018f89f0-8904-7cc5-b824-2f540120f208",
+            "已归档展",
+            DateKind::Range,
+            Some("2026-08-01"),
+            Some("2026-08-10"),
+        ),
+    ];
+    for (index, (id, name, kind, start, end)) in cases.iter().enumerate() {
+        let mut value = record(id, name, 100 + index as i64);
+        value.exhibition = input(name, *kind, *start, *end);
+        create_exhibition(&runtime.database, value).await.unwrap();
+    }
+    let cancelled_id = Uuid::parse_str(cases[6].0).unwrap();
+    let archived_id = Uuid::parse_str(cases[7].0).unwrap();
+    set_exhibition_lifecycle(
+        &runtime.database,
+        cancelled_id,
+        1,
+        LifecycleStatus::Cancelled,
+        200,
+    )
+    .await
+    .unwrap();
+    set_exhibition_archived(&runtime.database, archived_id, 1, Some(201), 201)
+        .await
+        .unwrap();
+
+    runtime.database.close().await.unwrap();
+    let restarted = reconcile_startup(&paths, &PlatformDurableFs).await.unwrap();
+    let all = list_exhibitions(
+        &restarted.database,
+        ExhibitionListQuery {
+            archive_filter: ArchiveFilter::All,
+            ..query(None, 20)
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(all.items.len(), 8);
+    assert_eq!(
+        get_exhibition(&restarted.database, cancelled_id)
+            .await
+            .unwrap()
+            .lifecycle_status,
+        LifecycleStatus::Cancelled
+    );
+    let archived = get_exhibition(&restarted.database, archived_id)
+        .await
+        .unwrap();
+    assert_eq!(archived.archived_at_ms, Some(201));
+    assert_eq!(archived.revision, 2);
+
+    let august = list_calendar_exhibitions(&restarted.database, "2026-08-01", "2026-09-01", false)
+        .await
+        .unwrap();
+    assert_eq!(august.len(), 5);
+    assert!(august.iter().any(|item| item.name == "跨月展"));
+    assert_eq!(
+        august
+            .iter()
+            .filter(|item| item.start_date.as_deref() == Some("2026-08-02"))
+            .count(),
+        3
+    );
+    let january = list_calendar_exhibitions(&restarted.database, "2027-01-01", "2027-02-01", false)
+        .await
+        .unwrap();
+    assert_eq!(january.len(), 1);
+    assert_eq!(january[0].name, "跨年展");
+    restarted.database.close().await.unwrap();
+}
+
+#[tokio::test]
 async fn searches_name_venue_address_and_treats_wildcards_literally() {
     let (_directory, runtime) = runtime().await;
     let mut values = [
