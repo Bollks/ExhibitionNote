@@ -4,6 +4,18 @@ use tokio::sync::{Mutex, OwnedMutexGuard};
 use uuid::Uuid;
 
 /// Serializes every future mutation of the active data generation.
+///
+/// ```compile_fail
+/// use exhibition_note_lib::write_gate::DataWriteGate;
+///
+/// let _another_global_gate = DataWriteGate::new();
+/// ```
+///
+/// ```compile_fail
+/// use exhibition_note_lib::write_gate::DataWriteGate;
+///
+/// let _another_global_gate = DataWriteGate::default();
+/// ```
 pub struct DataWriteGate {
     id: Uuid,
     lock: Arc<Mutex<()>>,
@@ -48,7 +60,7 @@ impl WriteGateError {
 }
 
 impl DataWriteGate {
-    pub fn new() -> Arc<Self> {
+    pub(crate) fn new() -> Arc<Self> {
         Arc::new(Self {
             id: Uuid::now_v7(),
             lock: Arc::new(Mutex::new(())),
@@ -72,15 +84,6 @@ impl DataWriteGate {
     }
 }
 
-impl Default for DataWriteGate {
-    fn default() -> Self {
-        Self {
-            id: Uuid::now_v7(),
-            lock: Arc::new(Mutex::new(())),
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -91,5 +94,17 @@ mod tests {
         let permit = gate.acquire().await;
 
         assert_eq!(gate.verify(&permit), Ok(()));
+    }
+
+    #[tokio::test]
+    async fn rejects_a_permit_from_another_internal_test_gate() {
+        let runtime_gate = DataWriteGate::new();
+        let second_test_gate = DataWriteGate::new();
+        let permit = second_test_gate.acquire().await;
+
+        assert_eq!(
+            runtime_gate.verify(&permit),
+            Err(WriteGateError::WrongRuntime)
+        );
     }
 }
