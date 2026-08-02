@@ -165,6 +165,46 @@ fn checksum_and_user_version_anomalies_are_rejected_without_writes() {
 }
 
 #[test]
+fn checksum_mismatch_wins_over_user_version_mismatch_but_not_schema_newer() {
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("database.sqlite3");
+    let mut connection = open(&path);
+    apply_pending_migrations(
+        &mut connection,
+        "0.1.0",
+        MigrationAuthorization::FreshDatabase,
+        42,
+    )
+    .unwrap();
+    connection
+        .execute(
+            "UPDATE schema_migrations SET checksum_sha256 = ?1",
+            ["0".repeat(64)],
+        )
+        .unwrap();
+    connection.pragma_update(None, "user_version", 0).unwrap();
+
+    let error = apply_pending_migrations(
+        &mut connection,
+        "0.1.0",
+        MigrationAuthorization::FreshDatabase,
+        43,
+    )
+    .unwrap_err();
+    assert_eq!(error.code(), "migration_checksum_mismatch");
+
+    connection.pragma_update(None, "user_version", 2).unwrap();
+    let error = apply_pending_migrations(
+        &mut connection,
+        "0.1.0",
+        MigrationAuthorization::FreshDatabase,
+        44,
+    )
+    .unwrap_err();
+    assert_eq!(error.code(), "migration_schema_too_new");
+}
+
+#[test]
 fn verification_checks_integrity_foreign_keys_and_schema_version() {
     let directory = tempdir().unwrap();
     let path = directory.path().join("database.sqlite3");

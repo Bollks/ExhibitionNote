@@ -219,10 +219,6 @@ fn validate_recorded_migrations(
     {
         return Err(MigrationError::SchemaTooNew);
     }
-    let highest_recorded = records.last().map_or(0, |record| record.version);
-    if highest_recorded != user_version {
-        return Err(MigrationError::UserVersionMismatch);
-    }
     for (index, record) in records.iter().enumerate() {
         let Some(migration) = migrations.get(index) else {
             return Err(MigrationError::SchemaTooNew);
@@ -237,6 +233,10 @@ fn validate_recorded_migrations(
         if checksum(migration.sql) != record.checksum_sha256 {
             return Err(MigrationError::ChecksumMismatch);
         }
+    }
+    let highest_recorded = records.last().map_or(0, |record| record.version);
+    if highest_recorded != user_version {
+        return Err(MigrationError::UserVersionMismatch);
     }
     Ok(())
 }
