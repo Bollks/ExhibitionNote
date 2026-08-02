@@ -185,3 +185,73 @@ export type ExhibitionDateSummary = Pick<
   ConfirmedExhibitionInput,
   "dateKind" | "startDate" | "endDateInclusive" | "timeZone"
 >;
+
+export const exhibitionSchema = z
+  .object({
+    id: z.uuid(),
+    ...confirmedExhibitionInputSchema.shape,
+    createdVia: createdViaSchema,
+    lifecycleStatus: lifecycleStatusSchema,
+    archivedAtMs: z.number().int().nonnegative().nullable(),
+    extractionModel: z.string().nullable(),
+    extractionSchemaVersion: z.number().int().nonnegative().nullable(),
+    confirmedAtMs: z.number().int().nonnegative(),
+    revision: z.number().int().min(1),
+    createdAtMs: z.number().int().nonnegative(),
+    updatedAtMs: z.number().int().nonnegative(),
+  })
+  .strict();
+
+export const exhibitionCursorSchema = z
+  .object({ updatedAtMs: z.number().int().nonnegative(), id: z.uuid() })
+  .strict();
+export const exhibitionPageSchema = z
+  .object({
+    items: z.array(exhibitionSchema),
+    nextCursor: exhibitionCursorSchema.nullable(),
+  })
+  .strict();
+export const deleteExhibitionResultSchema = z
+  .object({ cleanupWarningCount: z.number().int().nonnegative() })
+  .strict();
+
+export type Exhibition = z.infer<typeof exhibitionSchema>;
+export type ExhibitionCursor = z.infer<typeof exhibitionCursorSchema>;
+export type ExhibitionPage = z.infer<typeof exhibitionPageSchema>;
+
+export type ArchiveFilter = "unarchived" | "archived" | "all";
+export type ExhibitionListQuery = {
+  search: string | null;
+  archiveFilter: ArchiveFilter;
+  lifecycleStatus: LifecycleStatus | null;
+  dateKind: DateKind | null;
+  limit: number;
+  cursor: ExhibitionCursor | null;
+};
+export type CalendarRangeQuery = {
+  startDate: string;
+  endDateExclusive: string;
+  includeArchived: boolean;
+};
+export type UpdateExhibitionRequest = {
+  id: string;
+  expectedRevision: number;
+  exhibition: ConfirmedExhibitionInput;
+};
+export type SetExhibitionLifecycleRequest = {
+  id: string;
+  expectedRevision: number;
+  lifecycleStatus: LifecycleStatus;
+};
+export type SetExhibitionArchivedRequest = {
+  id: string;
+  expectedRevision: number;
+  archived: boolean;
+};
+export type DeleteExhibitionRequest = {
+  id: string;
+  expectedRevision: number;
+};
+export type DeleteExhibitionResult = z.infer<
+  typeof deleteExhibitionResultSchema
+>;
