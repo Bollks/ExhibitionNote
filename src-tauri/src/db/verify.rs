@@ -4,6 +4,7 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension};
 
 use super::connection::{DatabaseError, configure_business_connection, verify_business_pragmas};
 use super::migrations::{current_schema_version, validate_database_migration_chain};
+use super::schema_v1::verify_exact_schema;
 
 pub const DEFAULT_MAXIMUM_BYTES: u64 = 512 * 1024 * 1024;
 pub const CURRENT_SCHEMA_VERSION: i64 = 1;
@@ -61,6 +62,9 @@ pub fn verify_database(
     let migration_count =
         validate_database_migration_chain(&connection, policy.maximum_schema_version)?;
     let schema_version = current_schema_version(&connection)?;
+    if schema_version == CURRENT_SCHEMA_VERSION {
+        verify_exact_schema(&connection)?;
+    }
     drop(connection);
 
     // Once the immutable/integrity checks above have trusted the database, a

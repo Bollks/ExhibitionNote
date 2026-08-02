@@ -1,10 +1,25 @@
-use exhibition_note_lib::app_paths::AppPaths;
-use exhibition_note_lib::durable_fs::{DurableFs, StorageError};
-use exhibition_note_lib::generation::marker::read_active_marker;
-use exhibition_note_lib::generation::startup::{
-    StartupBoundary, reconcile_startup, reconcile_startup_with_hook,
-};
-use exhibition_note_lib::state::{AppState, RuntimeMode};
+#![allow(dead_code, unused_imports)] // Same-source harness exposes the cfg(test) path factory only here.
+
+#[path = "../src/app_paths.rs"]
+mod app_paths;
+#[path = "../src/db/mod.rs"]
+mod db;
+#[path = "../src/domain/mod.rs"]
+mod domain;
+#[path = "../src/durable_fs.rs"]
+mod durable_fs;
+#[path = "../src/generation/mod.rs"]
+mod generation;
+#[path = "../src/state.rs"]
+mod state;
+#[path = "../src/write_gate.rs"]
+mod write_gate;
+
+use app_paths::AppPaths;
+use durable_fs::{DurableFs, PlatformDurableFs, StorageError};
+use generation::marker::read_active_marker;
+use generation::startup::{StartupBoundary, reconcile_startup, reconcile_startup_with_hook};
+use state::{AppState, RuntimeMode};
 use std::fs::File;
 use std::path::Path;
 use std::path::PathBuf;
@@ -13,18 +28,7 @@ use tempfile::tempdir;
 struct BoundaryFailure(StartupBoundary);
 
 fn paths(root: PathBuf) -> AppPaths {
-    let store = root.join("store");
-    AppPaths {
-        generations: store.join("generations"),
-        active_marker: store.join("active-generation.json"),
-        restore_journal: store.join("restore-journal.json"),
-        staging: root.join("staging"),
-        quarantine: root.join("quarantine"),
-        backups: root.join("backups"),
-        logs: root.join("logs"),
-        store,
-        root,
-    }
+    AppPaths::from_test_root(root)
 }
 
 impl DurableFs for BoundaryFailure {
@@ -56,21 +60,17 @@ async fn first_run_publishes_a_verified_generation_before_its_marker() {
     let directory = tempdir().unwrap();
     let paths = paths(directory.path().join("data"));
 
-    let runtime = reconcile_startup(&paths, &exhibition_note_lib::durable_fs::PlatformDurableFs)
-        .await
-        .unwrap();
+    let runtime = reconcile_startup(&paths, &PlatformDurableFs).await.unwrap();
     let marker = read_active_marker(&paths).unwrap();
 
     assert_eq!(marker.generation_id, runtime.generation.id);
     assert!(runtime.generation.database.is_file());
     assert!(runtime.generation.attachments.is_dir());
-    assert!(paths.staging.read_dir().unwrap().next().is_none());
+    assert!(paths.staging().read_dir().unwrap().next().is_none());
 
     runtime.database.close().await.unwrap();
 
-    let restarted = reconcile_startup(&paths, &exhibition_note_lib::durable_fs::PlatformDurableFs)
-        .await
-        .unwrap();
+    let restarted = reconcile_startup(&paths, &PlatformDurableFs).await.unwrap();
     assert_eq!(restarted.generation.id, marker.generation_id);
     restarted.database.close().await.unwrap();
 }
@@ -89,7 +89,7 @@ async fn every_publication_boundary_failure_leaves_no_marker_to_an_incomplete_ge
                 .await
                 .is_err()
         );
-        assert!(!paths.active_marker.exists());
+        assert!(!paths.active_marker().exists());
     }
 }
 
@@ -109,15 +109,11 @@ async fn failure_at_each_startup_boundary_never_publishes_an_incomplete_marker()
         let paths = paths(directory.path().join("data"));
 
         assert!(
-            reconcile_startup_with_hook(
-                &paths,
-                &exhibition_note_lib::durable_fs::PlatformDurableFs,
-                |at| if at == boundary {
-                    Err(StorageError::injected())
-                } else {
-                    Ok(())
-                },
-            )
+            reconcile_startup_with_hook(&paths, &PlatformDurableFs, |at| if at == boundary {
+                Err(StorageError::injected())
+            } else {
+                Ok(())
+            },)
             .await
             .is_err()
         );
@@ -132,9 +128,8 @@ async fn failure_at_each_startup_boundary_never_publishes_an_incomplete_marker()
 
 #[tokio::test]
 async fn recovery_mode_rejects_runtime_access_before_any_write_connection() {
-    let state = AppState::recovery_required(
-        exhibition_note_lib::generation::startup::RecoveryReason::DataTracesWithoutMarker,
-    );
+    let state =
+        AppState::recovery_required(generation::startup::RecoveryReason::DataTracesWithoutMarker);
 
     let access = state
         .ready()

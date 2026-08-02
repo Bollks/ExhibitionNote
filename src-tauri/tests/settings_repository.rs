@@ -1,26 +1,32 @@
-use exhibition_note_lib::app_paths::AppPaths;
-use exhibition_note_lib::db::settings_repository::{
+#![allow(dead_code, unused_imports)] // Same-source harness exposes the cfg(test) path factory only here.
+
+#[path = "../src/app_paths.rs"]
+mod app_paths;
+#[path = "../src/db/mod.rs"]
+mod db;
+#[path = "../src/domain/mod.rs"]
+mod domain;
+#[path = "../src/durable_fs.rs"]
+mod durable_fs;
+#[path = "../src/generation/mod.rs"]
+mod generation;
+#[path = "../src/state.rs"]
+mod state;
+#[path = "../src/write_gate.rs"]
+mod write_gate;
+
+use app_paths::AppPaths;
+use db::settings_repository::{
     AppSettingsDto, BackupPolicyDto, OcrBenchmarkSummaryDto, UpdateAppSettingsRequestDto,
     get_app_settings, update_app_settings,
 };
-use exhibition_note_lib::durable_fs::PlatformDurableFs;
-use exhibition_note_lib::generation::startup::reconcile_startup;
+use durable_fs::PlatformDurableFs;
+use generation::startup::reconcile_startup;
 use std::path::PathBuf;
 use tempfile::tempdir;
 
 fn paths(root: PathBuf) -> AppPaths {
-    let store = root.join("store");
-    AppPaths {
-        generations: store.join("generations"),
-        active_marker: store.join("active-generation.json"),
-        restore_journal: store.join("restore-journal.json"),
-        staging: root.join("staging"),
-        quarantine: root.join("quarantine"),
-        backups: root.join("backups"),
-        logs: root.join("logs"),
-        store,
-        root,
-    }
+    AppPaths::from_test_root(root)
 }
 
 fn defaults() -> AppSettingsDto {
@@ -38,11 +44,7 @@ fn defaults() -> AppSettingsDto {
     }
 }
 
-async fn runtime() -> (
-    tempfile::TempDir,
-    AppPaths,
-    exhibition_note_lib::state::RuntimeServices,
-) {
+async fn runtime() -> (tempfile::TempDir, AppPaths, state::RuntimeServices) {
     let directory = tempdir().unwrap();
     let paths = paths(directory.path().join("data"));
     let runtime = reconcile_startup(&paths, &PlatformDurableFs).await.unwrap();
@@ -203,8 +205,6 @@ async fn an_abort_during_a_later_upsert_rolls_back_every_setting_to_the_baseline
     )
     .await
     .unwrap();
-    runtime.database.close().await.unwrap();
-
     let database_path = paths.generation(read_active_generation(&paths)).database;
     let connection = rusqlite::Connection::open(&database_path).unwrap();
     connection
@@ -217,7 +217,6 @@ async fn an_abort_during_a_later_upsert_rolls_back_every_setting_to_the_baseline
         .unwrap();
     drop(connection);
 
-    let runtime = reconcile_startup(&paths, &PlatformDurableFs).await.unwrap();
     let error = update_app_settings(
         &runtime.database,
         &runtime.write_gate,
@@ -289,7 +288,7 @@ fn request_from(settings: &AppSettingsDto) -> UpdateAppSettingsRequestDto {
 }
 
 fn read_active_generation(paths: &AppPaths) -> uuid::Uuid {
-    exhibition_note_lib::generation::marker::read_active_marker(paths)
+    generation::marker::read_active_marker(paths)
         .unwrap()
         .generation_id
 }

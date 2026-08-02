@@ -19,7 +19,7 @@ pub enum MarkerWriteStage {
 }
 
 pub fn read_active_marker(paths: &AppPaths) -> Result<ActiveGenerationMarkerV1, StorageError> {
-    let bytes = fs::read(&paths.active_marker)?;
+    let bytes = fs::read(paths.active_marker())?;
     Ok(serde_json::from_slice(&bytes)?)
 }
 
@@ -41,9 +41,9 @@ pub fn write_active_marker_with_hook<F>(
 where
     F: FnMut(MarkerWriteStage) -> Result<(), StorageError>,
 {
-    fs::create_dir_all(&paths.store)?;
+    fs::create_dir_all(paths.store())?;
     let temporary = paths
-        .store
+        .store()
         .join(format!(".active-generation-{}.tmp", Uuid::now_v7()));
     let encoded = serde_json::to_vec_pretty(marker)?;
     {
@@ -61,5 +61,5 @@ where
     if verified != *marker || verified.format_version != 1 {
         return Err(StorageError::InvalidMarker);
     }
-    durable_fs.replace_atomically(&temporary, &paths.active_marker)
+    durable_fs.replace_atomically(&temporary, paths.active_marker())
 }

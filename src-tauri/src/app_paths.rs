@@ -1,5 +1,5 @@
 use crate::durable_fs::StorageError;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tauri::Manager;
 use uuid::Uuid;
 
@@ -11,17 +11,36 @@ use uuid::Uuid;
 ///
 /// let _ = AppPaths::from_test_root(PathBuf::from("not-available-to-app-code"));
 /// ```
+///
+/// ```compile_fail
+/// use exhibition_note_lib::app_paths::AppPaths;
+/// use std::path::PathBuf;
+///
+/// let root = PathBuf::from("arbitrary-production-root");
+/// let store = root.join("store");
+/// let _ = AppPaths {
+///     generations: store.join("generations"),
+///     active_marker: store.join("active-generation.json"),
+///     restore_journal: store.join("restore-journal.json"),
+///     staging: root.join("staging"),
+///     quarantine: root.join("quarantine"),
+///     backups: root.join("backups"),
+///     logs: root.join("logs"),
+///     store,
+///     root,
+/// };
+/// ```
 #[derive(Clone, Debug)]
 pub struct AppPaths {
-    pub root: PathBuf,
-    pub store: PathBuf,
-    pub generations: PathBuf,
-    pub staging: PathBuf,
-    pub quarantine: PathBuf,
-    pub backups: PathBuf,
-    pub logs: PathBuf,
-    pub active_marker: PathBuf,
-    pub restore_journal: PathBuf,
+    root: PathBuf,
+    store: PathBuf,
+    generations: PathBuf,
+    staging: PathBuf,
+    quarantine: PathBuf,
+    backups: PathBuf,
+    logs: PathBuf,
+    active_marker: PathBuf,
+    restore_journal: PathBuf,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -63,6 +82,42 @@ impl AppPaths {
     #[allow(dead_code)] // Integration tests include this source in their own test crate.
     pub(crate) fn from_test_root(root: PathBuf) -> Self {
         Self::from_resolved_root(root)
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    pub fn store(&self) -> &Path {
+        &self.store
+    }
+
+    pub fn generations(&self) -> &Path {
+        &self.generations
+    }
+
+    pub fn staging(&self) -> &Path {
+        &self.staging
+    }
+
+    pub fn quarantine(&self) -> &Path {
+        &self.quarantine
+    }
+
+    pub fn backups(&self) -> &Path {
+        &self.backups
+    }
+
+    pub fn logs(&self) -> &Path {
+        &self.logs
+    }
+
+    pub fn active_marker(&self) -> &Path {
+        &self.active_marker
+    }
+
+    pub fn restore_journal(&self) -> &Path {
+        &self.restore_journal
     }
 
     /// Builds a generation path from a UUID, never an untrusted caller path.

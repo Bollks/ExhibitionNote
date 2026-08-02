@@ -14,6 +14,7 @@ use uuid::Uuid;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RecoveryReason {
+    RestoreJournalPresent,
     DataTracesWithoutMarker,
     InvalidMarker,
     UnsupportedMarkerVersion,
@@ -24,6 +25,7 @@ pub enum RecoveryReason {
 impl RecoveryReason {
     pub const fn code(&self) -> &'static str {
         match self {
+            Self::RestoreJournalPresent => "restore_journal_present",
             Self::DataTracesWithoutMarker => "data_traces_without_marker",
             Self::InvalidMarker => "invalid_marker",
             Self::UnsupportedMarkerVersion => "unsupported_marker_version",
@@ -129,16 +131,16 @@ where
     F: FnMut(StartupBoundary) -> Result<(), StorageError>,
 {
     at_boundary(StartupBoundary::CreateStaging).map_err(|_| StartupError::storage())?;
-    fs::create_dir_all(&paths.staging).map_err(|_| StartupError::storage())?;
+    fs::create_dir_all(paths.staging()).map_err(|_| StartupError::storage())?;
     let id = Uuid::now_v7();
     let staging = GenerationLayout {
         id,
-        root: paths.staging.join(id.to_string()),
+        root: paths.staging().join(id.to_string()),
         database: paths
-            .staging
+            .staging()
             .join(id.to_string())
             .join("exhibition-note.sqlite3"),
-        attachments: paths.staging.join(id.to_string()).join("attachments"),
+        attachments: paths.staging().join(id.to_string()).join("attachments"),
     };
     fs::create_dir(&staging.root).map_err(|_| StartupError::storage())?;
 
@@ -165,7 +167,7 @@ where
         .map_err(|_| StartupError::database())?;
 
     at_boundary(StartupBoundary::PublishGeneration).map_err(|_| StartupError::storage())?;
-    fs::create_dir_all(&paths.generations).map_err(|_| StartupError::storage())?;
+    fs::create_dir_all(paths.generations()).map_err(|_| StartupError::storage())?;
     let published = paths.generation(id);
     durable_fs
         .publish_new(&staging.root, &published.root)
@@ -186,7 +188,11 @@ where
 
 /// Discovers state without creating or mutating any files.
 pub fn discover(paths: &AppPaths) -> GenerationDiscovery {
-    if !paths.active_marker.exists() {
+    if restore_journal_present(paths) {
+        return GenerationDiscovery::RecoveryRequired(RecoveryReason::RestoreJournalPresent);
+    }
+
+    if !paths.active_marker().exists() {
         return if data_traces_exist(paths) {
             GenerationDiscovery::RecoveryRequired(RecoveryReason::DataTracesWithoutMarker)
         } else {
@@ -210,11 +216,17 @@ pub fn discover(paths: &AppPaths) -> GenerationDiscovery {
 }
 
 fn data_traces_exist(paths: &AppPaths) -> bool {
-    path_has_entries(&paths.generations)
-        || path_has_entries(&paths.staging)
-        || path_has_entries(&paths.backups)
-        || paths.restore_journal.exists()
-        || paths.root.join("exhibition-note.sqlite3").exists()
+    path_has_entries(paths.generations())
+        || path_has_entries(paths.staging())
+        || path_has_entries(paths.backups())
+        || paths.root().join("exhibition-note.sqlite3").exists()
+}
+
+fn restore_journal_present(paths: &AppPaths) -> bool {
+    match fs::symlink_metadata(paths.restore_journal()) {
+        Ok(_) => true,
+        Err(error) => error.kind() != std::io::ErrorKind::NotFound,
+    }
 }
 
 fn path_has_entries(path: &std::path::Path) -> bool {

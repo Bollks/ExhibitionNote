@@ -2,6 +2,7 @@ use exhibition_note_lib::db::{
     DatabaseVerificationPolicy, MigrationAuthorization, apply_pending_migrations, verify_database,
 };
 use rusqlite::Connection;
+use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 use tempfile::tempdir;
@@ -30,6 +31,75 @@ fn snapshot(path: &Path) -> DatabaseSnapshot {
 
 fn sidecar(path: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(format!("{}{}", path.display(), suffix))
+}
+
+fn create_frozen_version_one_database(path: &Path) {
+    let mut connection = open(path);
+    apply_pending_migrations(
+        &mut connection,
+        "0.1.0",
+        MigrationAuthorization::FreshDatabase,
+        42,
+    )
+    .unwrap();
+    connection
+        .pragma_update(None, "journal_mode", "DELETE")
+        .unwrap();
+}
+
+fn column_inventory(connection: &Connection, table: &str) -> Vec<String> {
+    let mut statement = connection
+        .prepare(&format!("PRAGMA table_info({table})"))
+        .unwrap();
+    statement
+        .query_map([], |row| {
+            Ok(format!(
+                "{}|{}|{}|{}|{}|{}",
+                row.get::<_, i64>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, i64>(3)?,
+                row.get::<_, Option<String>>(4)?
+                    .unwrap_or_else(|| "<null>".into()),
+                row.get::<_, i64>(5)?,
+            ))
+        })
+        .unwrap()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap()
+}
+
+fn index_inventory(connection: &Connection, table: &str) -> Vec<String> {
+    let mut statement = connection
+        .prepare(&format!("PRAGMA index_list({table})"))
+        .unwrap();
+    let mut indexes = statement
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(1)?,
+                row.get::<_, i64>(2)?,
+                row.get::<_, String>(3)?,
+                row.get::<_, i64>(4)?,
+            ))
+        })
+        .unwrap()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    indexes.sort_by(|left, right| left.0.cmp(&right.0));
+    indexes
+        .into_iter()
+        .map(|(name, unique, origin, partial)| {
+            let mut statement = connection
+                .prepare(&format!("PRAGMA index_info(\"{name}\")"))
+                .unwrap();
+            let columns = statement
+                .query_map([], |row| row.get::<_, String>(2))
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap();
+            format!("{name}|{unique}|{origin}|{partial}|{}", columns.join(","))
+        })
+        .collect()
 }
 
 #[test]
@@ -74,6 +144,167 @@ fn fresh_database_gets_exact_schema_and_is_idempotent() {
         .unwrap()
         .is_empty()
     );
+}
+
+#[test]
+fn frozen_initial_migration_has_the_checked_in_lf_sha256() {
+    let bytes = include_bytes!("../migrations/0001_initial.sql");
+
+    assert!(!bytes.windows(2).any(|pair| pair == b"\r\n"));
+    assert_eq!(
+        format!("{:x}", Sha256::digest(bytes)),
+        "6193abe7d03f701fd54598c893b09b0df95bd33c656efee5ae8aaa27d7d39410"
+    );
+}
+
+#[test]
+fn fresh_database_has_exact_object_column_and_index_inventories() {
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("database.sqlite3");
+    create_frozen_version_one_database(&path);
+    let connection = open(&path);
+
+    let mut statement = connection
+        .prepare(
+            "SELECT type || '|' || name FROM sqlite_master \
+             WHERE type IN ('table', 'index', 'view', 'trigger') ORDER BY type, name",
+        )
+        .unwrap();
+    let objects = statement
+        .query_map([], |row| row.get::<_, String>(0))
+        .unwrap()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    assert_eq!(
+        objects,
+        [
+            "index|idx_attachments_exhibition",
+            "index|idx_attachments_sha256",
+            "index|idx_exhibitions_calendar",
+            "index|idx_exhibitions_updated",
+            "index|sqlite_autoindex_app_settings_1",
+            "index|sqlite_autoindex_exhibition_attachments_1",
+            "index|sqlite_autoindex_exhibition_attachments_2",
+            "index|sqlite_autoindex_exhibitions_1",
+            "table|app_settings",
+            "table|exhibition_attachments",
+            "table|exhibitions",
+            "table|schema_migrations",
+        ]
+    );
+
+    assert_eq!(
+        column_inventory(&connection, "schema_migrations"),
+        [
+            "0|version|INTEGER|0|<null>|1",
+            "1|name|TEXT|1|<null>|0",
+            "2|checksum_sha256|TEXT|1|<null>|0",
+            "3|app_version|TEXT|1|<null>|0",
+            "4|pre_migration_backup_relpath|TEXT|0|<null>|0",
+            "5|applied_at_ms|INTEGER|1|<null>|0",
+        ]
+    );
+    assert_eq!(
+        column_inventory(&connection, "app_settings"),
+        [
+            "0|key|TEXT|0|<null>|1",
+            "1|value_json|TEXT|1|<null>|0",
+            "2|updated_at_ms|INTEGER|1|<null>|0",
+        ]
+    );
+    assert_eq!(
+        column_inventory(&connection, "exhibitions"),
+        [
+            "0|id|TEXT|0|<null>|1",
+            "1|name|TEXT|1|<null>|0",
+            "2|date_kind|TEXT|1|<null>|0",
+            "3|start_date|TEXT|0|<null>|0",
+            "4|end_date_inclusive|TEXT|0|<null>|0",
+            "5|time_zone|TEXT|1|<null>|0",
+            "6|venue_name|TEXT|0|<null>|0",
+            "7|address|TEXT|0|<null>|0",
+            "8|opening_hours_text|TEXT|0|<null>|0",
+            "9|ticket_price_text|TEXT|0|<null>|0",
+            "10|original_text|TEXT|1|''|0",
+            "11|source_url|TEXT|0|<null>|0",
+            "12|notes|TEXT|0|<null>|0",
+            "13|created_via|TEXT|1|<null>|0",
+            "14|lifecycle_status|TEXT|1|<null>|0",
+            "15|archived_at_ms|INTEGER|0|<null>|0",
+            "16|extraction_model|TEXT|0|<null>|0",
+            "17|extraction_schema_version|INTEGER|0|<null>|0",
+            "18|confirmed_at_ms|INTEGER|1|<null>|0",
+            "19|revision|INTEGER|1|<null>|0",
+            "20|created_at_ms|INTEGER|1|<null>|0",
+            "21|updated_at_ms|INTEGER|1|<null>|0",
+        ]
+    );
+    assert_eq!(
+        column_inventory(&connection, "exhibition_attachments"),
+        [
+            "0|id|TEXT|0|<null>|1",
+            "1|exhibition_id|TEXT|1|<null>|0",
+            "2|kind|TEXT|1|<null>|0",
+            "3|relative_path|TEXT|1|<null>|0",
+            "4|mime_type|TEXT|1|<null>|0",
+            "5|width|INTEGER|1|<null>|0",
+            "6|height|INTEGER|1|<null>|0",
+            "7|file_size|INTEGER|1|<null>|0",
+            "8|sha256|TEXT|1|<null>|0",
+            "9|created_at_ms|INTEGER|1|<null>|0",
+        ]
+    );
+
+    assert!(index_inventory(&connection, "schema_migrations").is_empty());
+    assert_eq!(
+        index_inventory(&connection, "app_settings"),
+        ["sqlite_autoindex_app_settings_1|1|pk|0|key"]
+    );
+    assert_eq!(
+        index_inventory(&connection, "exhibitions"),
+        [
+            "idx_exhibitions_calendar|0|c|0|archived_at_ms,lifecycle_status,start_date,end_date_inclusive",
+            "idx_exhibitions_updated|0|c|0|updated_at_ms",
+            "sqlite_autoindex_exhibitions_1|1|pk|0|id",
+        ]
+    );
+    assert_eq!(
+        index_inventory(&connection, "exhibition_attachments"),
+        [
+            "idx_attachments_exhibition|0|c|0|exhibition_id,created_at_ms",
+            "idx_attachments_sha256|0|c|0|sha256",
+            "sqlite_autoindex_exhibition_attachments_1|1|pk|0|id",
+            "sqlite_autoindex_exhibition_attachments_2|1|u|0|relative_path",
+        ]
+    );
+}
+
+#[test]
+fn read_only_verification_rejects_every_version_one_schema_drift_without_writes() {
+    for mutation in [
+        "DROP TABLE app_settings;",
+        "DROP INDEX idx_exhibitions_updated;",
+        "ALTER TABLE exhibitions ADD COLUMN unauthorized TEXT;",
+        "CREATE TABLE extra_business(value TEXT);",
+        "CREATE VIEW extra_view AS SELECT id FROM exhibitions;",
+        "CREATE TRIGGER extra_trigger AFTER INSERT ON app_settings BEGIN SELECT 1; END;",
+    ] {
+        let directory = tempdir().unwrap();
+        let path = directory.path().join("database.sqlite3");
+        create_frozen_version_one_database(&path);
+        let connection = open(&path);
+        connection.execute_batch(mutation).unwrap();
+        drop(connection);
+
+        let before = snapshot(&path);
+        let error = verify_database(&path, &DatabaseVerificationPolicy::current()).unwrap_err();
+        assert_eq!(
+            error.code(),
+            "database_schema_drift",
+            "mutation: {mutation}"
+        );
+        assert_eq!(snapshot(&path), before, "mutation: {mutation}");
+    }
 }
 
 #[test]

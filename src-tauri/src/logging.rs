@@ -53,11 +53,11 @@ impl DiskLogSink {
         paths: &AppPaths,
         durable_fs: Arc<dyn DurableFs>,
     ) -> Result<Self, StorageError> {
-        fs::create_dir_all(&paths.logs)?;
+        fs::create_dir_all(paths.logs())?;
         Ok(Self {
-            current: paths.logs.join("events.jsonl"),
-            previous: paths.logs.join("events.previous.jsonl"),
-            logs: paths.logs.clone(),
+            current: paths.logs().join("events.jsonl"),
+            previous: paths.logs().join("events.previous.jsonl"),
+            logs: paths.logs().to_path_buf(),
             write_lock: Mutex::new(()),
             durable_fs,
         })

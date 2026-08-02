@@ -33,6 +33,7 @@ pub enum DatabaseError {
     FileTooLarge { actual: u64, maximum: u64 },
     IntegrityCheckFailed,
     ForeignKeyCheckFailed,
+    SchemaDrift,
     BusinessPragmaMismatch,
     Migration(crate::db::MigrationError),
 }
@@ -43,6 +44,7 @@ impl DatabaseError {
             Self::FileTooLarge { .. } => "database_too_large",
             Self::IntegrityCheckFailed => "database_integrity_check_failed",
             Self::ForeignKeyCheckFailed => "database_foreign_key_check_failed",
+            Self::SchemaDrift => "database_schema_drift",
             Self::BusinessPragmaMismatch => "database_pragma_mismatch",
             Self::Migration(error) => error.code(),
             Self::Io(_) | Self::Sqlite(_) | Self::Operation(_) => "database_open_failed",

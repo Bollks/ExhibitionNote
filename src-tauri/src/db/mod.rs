@@ -1,5 +1,6 @@
 mod connection;
 mod migrations;
+mod schema_v1;
 pub mod settings_repository;
 mod verify;
 

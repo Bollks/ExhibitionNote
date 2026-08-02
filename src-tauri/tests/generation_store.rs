@@ -54,16 +54,16 @@ impl Fixture {
                 File::create(generation.database).unwrap();
             }
             "backup" => {
-                fs::create_dir_all(&fixture.paths.backups).unwrap();
-                File::create(fixture.paths.backups.join("backup.sqlite3")).unwrap();
+                fs::create_dir_all(fixture.paths.backups()).unwrap();
+                File::create(fixture.paths.backups().join("backup.sqlite3")).unwrap();
             }
             "legacy_database" => {
                 fs::create_dir_all(&fixture.root).unwrap();
                 File::create(fixture.root.join("exhibition-note.sqlite3")).unwrap();
             }
             "restore_journal" => {
-                fs::create_dir_all(&fixture.paths.store).unwrap();
-                File::create(&fixture.paths.restore_journal).unwrap();
+                fs::create_dir_all(fixture.paths.store()).unwrap();
+                File::create(fixture.paths.restore_journal()).unwrap();
             }
             _ => unreachable!(),
         }
@@ -80,9 +80,9 @@ impl Fixture {
         let generation = fixture.paths.generation(id);
         fs::create_dir_all(&generation.attachments).unwrap();
         File::create(&generation.database).unwrap();
-        fs::create_dir_all(&fixture.paths.store).unwrap();
+        fs::create_dir_all(fixture.paths.store()).unwrap();
         fs::write(
-            &fixture.paths.active_marker,
+            fixture.paths.active_marker(),
             include_bytes!("../../contracts/fixtures/storage/active-generation-v1.json"),
         )
         .unwrap();
@@ -94,7 +94,7 @@ impl Fixture {
     }
 
     fn generation_count(&self) -> usize {
-        fs::read_dir(&self.paths.generations)
+        fs::read_dir(self.paths.generations())
             .map(|entries| entries.count())
             .unwrap_or(0)
     }
@@ -133,13 +133,53 @@ fn accepts_a_valid_strict_snake_case_marker_and_direct_uuid_generation() {
         panic!("valid marker should be active")
     };
     assert_eq!(layout.id, id);
-    assert_eq!(layout.root, fixture.paths.generations.join(id.to_string()));
+    assert_eq!(
+        layout.root,
+        fixture.paths.generations().join(id.to_string())
+    );
     assert_eq!(layout.database, layout.root.join("exhibition-note.sqlite3"));
     assert_eq!(layout.attachments, layout.root.join("attachments"));
     assert_eq!(
         include_bytes!("../../contracts/fixtures/storage/active-generation-v1.json"),
         b"{\n  \"format_version\": 1,\n  \"generation_id\": \"018f89f0-8904-7cc5-b824-2f540120f25f\"\n}\n"
     );
+}
+
+#[test]
+fn valid_marker_with_restore_journal_requires_recovery() {
+    let (fixture, _) = Fixture::with_valid_marker();
+    fs::write(fixture.paths.restore_journal(), b"{\"format_version\":1}").unwrap();
+
+    assert!(matches!(
+        fixture.discover(),
+        GenerationDiscovery::RecoveryRequired(_)
+    ));
+}
+
+#[test]
+fn valid_marker_with_malformed_restore_journal_requires_recovery() {
+    let (fixture, _) = Fixture::with_valid_marker();
+    fs::write(fixture.paths.restore_journal(), b"not-json").unwrap();
+
+    assert!(matches!(
+        fixture.discover(),
+        GenerationDiscovery::RecoveryRequired(_)
+    ));
+}
+
+#[test]
+fn marker_and_restore_journal_generation_disagreement_requires_recovery() {
+    let (fixture, _) = Fixture::with_valid_marker();
+    fs::write(
+        fixture.paths.restore_journal(),
+        b"{\"format_version\":1,\"generation_id\":\"018f89f0-8904-7cc5-b824-2f540120f260\"}",
+    )
+    .unwrap();
+
+    assert!(matches!(
+        fixture.discover(),
+        GenerationDiscovery::RecoveryRequired(_)
+    ));
 }
 
 #[test]
@@ -150,15 +190,15 @@ fn rejects_invalid_or_ambiguous_marker_states() {
         b"{\"format_version\":1,\"generation_id\":\"018f89f0-8904-7cc5-b824-2f540120f25f\",\"extra\":true}".as_slice(),
     ] {
         let fixture = Fixture::empty();
-        fs::create_dir_all(&fixture.paths.store).unwrap();
-        fs::write(&fixture.paths.active_marker, bytes).unwrap();
+        fs::create_dir_all(fixture.paths.store()).unwrap();
+        fs::write(fixture.paths.active_marker(), bytes).unwrap();
         assert!(matches!(fixture.discover(), GenerationDiscovery::RecoveryRequired(_)));
     }
 
     let fixture = Fixture::empty();
-    fs::create_dir_all(&fixture.paths.store).unwrap();
+    fs::create_dir_all(fixture.paths.store()).unwrap();
     fs::write(
-        &fixture.paths.active_marker,
+        fixture.paths.active_marker(),
         include_bytes!("../../contracts/fixtures/storage/active-generation-v1.json"),
     )
     .unwrap();

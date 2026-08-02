@@ -20,6 +20,21 @@ use logging::{
 use std::time::Instant;
 use tauri::Manager;
 
+fn initialize_paths_and_logging(
+    paths: Result<AppPaths, durable_fs::StorageError>,
+) -> Result<AppPaths, RecoveryReason> {
+    match paths {
+        Ok(paths) => {
+            initialize_disk_sink_after_paths(Ok(paths.clone()));
+            Ok(paths)
+        }
+        Err(error) => {
+            initialize_disk_sink_after_paths(Err(error));
+            Err(RecoveryReason::StartupFailed)
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -41,19 +56,21 @@ pub fn run() {
             });
         }))
         .setup(|app| {
-            let runtime = match AppPaths::from_app_handle(app.handle()) {
-                Ok(paths) => {
-                    initialize_disk_sink_after_paths(Ok(paths.clone()));
-                    match tauri::async_runtime::block_on(reconcile_startup(
-                        &paths,
-                        &PlatformDurableFs,
-                    )) {
-                        Ok(services) => state::RuntimeMode::Ready(std::sync::Arc::new(services)),
-                        Err(error) => state::RuntimeMode::RecoveryRequired(error.reason),
+            let runtime =
+                match initialize_paths_and_logging(AppPaths::from_app_handle(app.handle())) {
+                    Ok(paths) => {
+                        match tauri::async_runtime::block_on(reconcile_startup(
+                            &paths,
+                            &PlatformDurableFs,
+                        )) {
+                            Ok(services) => {
+                                state::RuntimeMode::Ready(std::sync::Arc::new(services))
+                            }
+                            Err(error) => state::RuntimeMode::RecoveryRequired(error.reason),
+                        }
                     }
-                }
-                Err(_) => state::RuntimeMode::RecoveryRequired(RecoveryReason::StartupFailed),
-            };
+                    Err(reason) => state::RuntimeMode::RecoveryRequired(reason),
+                };
             app.manage(state::AppState::new(runtime));
             log_safe_event(SafeEvent {
                 operation: SafeOperation::AppStart,
@@ -76,4 +93,21 @@ pub fn run() {
                 flush_log_sink();
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn path_resolution_failure_records_only_the_fixed_sink_diagnostic() {
+        let result =
+            initialize_paths_and_logging(Err(durable_fs::StorageError::app_path_unavailable()));
+
+        assert_eq!(result.unwrap_err(), RecoveryReason::StartupFailed);
+        assert_eq!(
+            logging::sink_diagnostic_code(),
+            Some("safe_log_sink_unavailable")
+        );
+    }
 }
