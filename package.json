@@ -17,6 +17,8 @@
     "verify": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1"
   },
   "dependencies": {
+    "@fullcalendar/core": "7.0.2",
+    "@fullcalendar/react": "7.0.2",
     "@hookform/resolvers": "5.5.7",
     "@tauri-apps/api": "2.11.1",
     "react": "19.2.8",
