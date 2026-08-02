@@ -4,6 +4,8 @@
 mod app_paths;
 #[path = "../src/db/mod.rs"]
 mod db;
+#[path = "../src/domain/mod.rs"]
+mod domain;
 #[path = "../src/durable_fs.rs"]
 mod durable_fs;
 #[path = "../src/generation/mod.rs"]

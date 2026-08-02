@@ -1,6 +1,7 @@
 pub mod app_paths;
 pub mod commands;
 pub mod db;
+pub mod domain;
 pub mod durable_fs;
 pub mod error;
 pub mod generation;
@@ -64,6 +65,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::app::get_app_info,
+            commands::settings::get_app_settings,
+            commands::settings::update_app_settings,
             commands::startup::get_startup_status
         ])
         .build(tauri::generate_context!())

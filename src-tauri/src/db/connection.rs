@@ -9,7 +9,7 @@ pub const PAGE_SIZE: i64 = 4_096;
 
 pub struct Database {
     path: PathBuf,
-    connection: tokio_rusqlite::Connection,
+    pub(super) connection: tokio_rusqlite::Connection,
 }
 
 impl Database {
