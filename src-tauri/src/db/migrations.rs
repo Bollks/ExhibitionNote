@@ -90,7 +90,6 @@ fn apply_registry(
     }
 
     let recorded = recorded_migrations(connection)?;
-    validate_recorded_migrations(&recorded, migrations, current_user_version)?;
     let pending: Vec<Migration> = migrations
         .iter()
         .copied()
@@ -100,18 +99,22 @@ fn apply_registry(
                 .any(|record| record.version == migration.version)
         })
         .collect();
+    match validate_recorded_migrations(&recorded, migrations, current_user_version) {
+        Err(MigrationError::UserVersionMismatch) if !pending.is_empty() => {
+            return Err(MigrationError::BackupRequired);
+        }
+        Err(error) => return Err(error),
+        Ok(()) => {}
+    }
     if pending.is_empty() {
         configure_for_business_use(connection)?;
         return Ok(Vec::new());
     }
 
-    // A public authorization value is intentionally not trusted: only the absence of
-    // application objects and a zero schema version makes this a first creation.
-    if !is_truly_empty_database(connection)? {
+    // A public authorization value is intentionally not trusted: only every
+    // first-creation invariant together permits the initial migration.
+    if !is_first_creation(connection, current_user_version, &recorded)? {
         return Err(MigrationError::BackupRequired);
-    }
-    if current_user_version != 0 || !recorded.is_empty() {
-        return Err(MigrationError::UserVersionMismatch);
     }
     // This is the first state-changing operation. For a fresh file it sets the
     // required page limits before the migration transaction creates any table.
@@ -238,7 +241,14 @@ fn validate_recorded_migrations(
     Ok(())
 }
 
-fn is_truly_empty_database(connection: &Connection) -> Result<bool, MigrationError> {
+fn is_first_creation(
+    connection: &Connection,
+    user_version: i64,
+    migration_records: &[MigrationRecord],
+) -> Result<bool, MigrationError> {
+    if user_version != 0 || !migration_records.is_empty() {
+        return Ok(false);
+    }
     let object_count: i64 = connection.query_row(
         "SELECT count(*) FROM sqlite_master WHERE type IN ('table', 'index', 'trigger', 'view') AND name NOT LIKE 'sqlite_%'",
         [],

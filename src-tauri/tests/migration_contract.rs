@@ -2,10 +2,34 @@ use exhibition_note_lib::db::{
     DatabaseVerificationPolicy, MigrationAuthorization, apply_pending_migrations, verify_database,
 };
 use rusqlite::Connection;
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 use tempfile::tempdir;
 
 fn open(path: &std::path::Path) -> Connection {
     Connection::open(path).unwrap()
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct DatabaseSnapshot {
+    bytes: Vec<u8>,
+    modified: SystemTime,
+    wal_exists: bool,
+    shm_exists: bool,
+}
+
+fn snapshot(path: &Path) -> DatabaseSnapshot {
+    let metadata = std::fs::metadata(path).unwrap();
+    DatabaseSnapshot {
+        bytes: std::fs::read(path).unwrap(),
+        modified: metadata.modified().unwrap(),
+        wal_exists: sidecar(path, "-wal").exists(),
+        shm_exists: sidecar(path, "-shm").exists(),
+    }
+}
+
+fn sidecar(path: &Path, suffix: &str) -> PathBuf {
+    PathBuf::from(format!("{}{}", path.display(), suffix))
 }
 
 #[test]
@@ -66,6 +90,29 @@ fn non_fresh_pending_database_requires_backup_even_with_fresh_authorization() {
         42,
     )
     .unwrap_err();
+    assert_eq!(error.code(), "migration_backup_required");
+    assert!(
+        connection
+            .prepare("SELECT * FROM schema_migrations")
+            .is_err()
+    );
+}
+
+#[test]
+fn non_first_empty_file_pending_migration_requires_backup() {
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("database.sqlite3");
+    let mut connection = open(&path);
+    connection.pragma_update(None, "user_version", 1).unwrap();
+
+    let error = apply_pending_migrations(
+        &mut connection,
+        "0.1.0",
+        MigrationAuthorization::FreshDatabase,
+        42,
+    )
+    .unwrap_err();
+
     assert_eq!(error.code(), "migration_backup_required");
     assert!(
         connection
@@ -157,4 +204,82 @@ fn newer_schema_is_rejected_without_reinitializing_the_database() {
     .unwrap_err();
     assert_eq!(error.code(), "migration_schema_too_new");
     assert!(connection.prepare("SELECT * FROM exhibitions").is_ok());
+}
+
+#[test]
+fn verification_keeps_checksum_mismatch_file_and_sidecars_unchanged() {
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("database.sqlite3");
+    let mut connection = open(&path);
+    apply_pending_migrations(
+        &mut connection,
+        "0.1.0",
+        MigrationAuthorization::FreshDatabase,
+        42,
+    )
+    .unwrap();
+    connection
+        .pragma_update(None, "journal_mode", "DELETE")
+        .unwrap();
+    connection
+        .execute(
+            "UPDATE schema_migrations SET checksum_sha256 = ?1",
+            ["0".repeat(64)],
+        )
+        .unwrap();
+    drop(connection);
+
+    let before = snapshot(&path);
+    let error = verify_database(&path, &DatabaseVerificationPolicy::current()).unwrap_err();
+    assert_eq!(error.code(), "migration_checksum_mismatch");
+    assert_eq!(snapshot(&path), before);
+}
+
+#[test]
+fn verification_keeps_newer_schema_file_and_sidecars_unchanged() {
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("database.sqlite3");
+    let mut connection = open(&path);
+    apply_pending_migrations(
+        &mut connection,
+        "0.1.0",
+        MigrationAuthorization::FreshDatabase,
+        42,
+    )
+    .unwrap();
+    connection
+        .pragma_update(None, "journal_mode", "DELETE")
+        .unwrap();
+    connection.pragma_update(None, "user_version", 2).unwrap();
+    drop(connection);
+
+    let before = snapshot(&path);
+    let error = verify_database(&path, &DatabaseVerificationPolicy::current()).unwrap_err();
+    assert_eq!(error.code(), "migration_schema_too_new");
+    assert_eq!(snapshot(&path), before);
+}
+
+#[test]
+fn verification_reports_a_real_foreign_key_violation_with_its_dedicated_code() {
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("database.sqlite3");
+    let mut connection = open(&path);
+    apply_pending_migrations(
+        &mut connection,
+        "0.1.0",
+        MigrationAuthorization::FreshDatabase,
+        42,
+    )
+    .unwrap();
+    connection.pragma_update(None, "foreign_keys", 0).unwrap();
+    connection
+        .execute(
+            "INSERT INTO exhibition_attachments (id, exhibition_id, kind, relative_path, mime_type, width, height, file_size, sha256, created_at_ms) VALUES ('attachment', 'missing', 'source_image', 'attachments/source.webp', 'image/webp', 1, 1, 0, ?1, 42)",
+            ["a".repeat(64)],
+        )
+        .unwrap();
+    drop(connection);
+
+    let error = verify_database(&path, &DatabaseVerificationPolicy::current()).unwrap_err();
+    assert_eq!(error.code(), "database_foreign_key_check_failed");
 }

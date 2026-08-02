@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use rusqlite::{Connection, OptionalExtension};
+use rusqlite::{Connection, OpenFlags, OptionalExtension};
 
 use super::connection::{DatabaseError, configure_business_connection, verify_business_pragmas};
 use super::migrations::{current_schema_version, validate_database_migration_chain};
@@ -43,17 +43,16 @@ pub fn verify_database(
             maximum: policy.maximum_bytes,
         });
     }
-    let connection = Connection::open(path)?;
-    if policy.require_business_pragmas {
-        configure_business_connection(&connection)?;
-        verify_business_pragmas(&connection)?;
-    }
+    // Recovery validation must never configure or otherwise write an untrusted
+    // database. In particular, opening read-only prevents WAL sidecars and a
+    // missing database file from being created before its migration chain is trusted.
+    let connection = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     let integrity: String =
         connection.pragma_query_value(None, "integrity_check", |row| row.get(0))?;
     if integrity != "ok" {
         return Err(DatabaseError::IntegrityCheckFailed);
     }
-    let foreign_key_problem: Option<i64> = connection
+    let foreign_key_problem: Option<String> = connection
         .query_row("PRAGMA foreign_key_check", [], |row| row.get(0))
         .optional()?;
     if foreign_key_problem.is_some() {
@@ -62,6 +61,15 @@ pub fn verify_database(
     let migration_count =
         validate_database_migration_chain(&connection, policy.maximum_schema_version)?;
     let schema_version = current_schema_version(&connection)?;
+    drop(connection);
+
+    // Once the immutable/integrity checks above have trusted the database, a
+    // normal business connection may establish and read back its PRAGMAs.
+    if policy.require_business_pragmas {
+        let business_connection = Connection::open(path)?;
+        configure_business_connection(&business_connection)?;
+        verify_business_pragmas(&business_connection)?;
+    }
     Ok(VerifiedDatabase {
         schema_version,
         migration_count,
