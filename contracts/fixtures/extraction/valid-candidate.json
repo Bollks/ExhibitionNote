@@ -1,0 +1,15 @@
+{
+  "candidate": {
+    "name": "城市光影艺术展",
+    "dateKind": "range",
+    "startDate": "2026-08-03",
+    "endDateInclusive": "2026-08-30",
+    "venueName": "城市美术馆",
+    "address": "示例路 1 号",
+    "openingHoursText": "周二至周日 10:00–18:00",
+    "ticketPriceText": "成人票 80 元",
+    "notes": null,
+    "warnings": []
+  },
+  "expected": { "accepted": true }
+}

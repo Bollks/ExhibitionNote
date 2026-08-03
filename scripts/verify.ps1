@@ -15,6 +15,7 @@ function Invoke-VerificationStep {
 Invoke-VerificationStep { pnpm format:check }
 Invoke-VerificationStep { pnpm lint }
 Invoke-VerificationStep { pnpm typecheck }
+Invoke-VerificationStep { pnpm check:confirmation-boundary }
 Invoke-VerificationStep { pnpm test:run }
 Invoke-VerificationStep { pnpm build }
 Invoke-VerificationStep { cargo fmt --manifest-path src-tauri/Cargo.toml --all --check }

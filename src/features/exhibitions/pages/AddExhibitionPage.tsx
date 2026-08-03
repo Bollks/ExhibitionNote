@@ -1,52 +1,150 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import type { ConfirmedExhibitionInput } from "../../../shared/contracts/exhibition";
-import { getAppSettings } from "../../settings/api/settings";
+import type { CommandError } from "../../../shared/contracts/command";
+import {
+  addFlowReducer,
+  initialAddFlowState,
+  type ExtractionReceipt,
+} from "../../extraction/addFlowReducer";
+import { analyzeExhibitionText } from "../../extraction/api/deepseek";
+import { DEEPSEEK_DATA_NOTICE } from "../../extraction/components/DeepSeekDataNotice";
+import { ExhibitionReviewStep } from "../../extraction/components/ExhibitionReviewStep";
+import { TextSourceStep } from "../../extraction/components/TextSourceStep";
+import { getAppSettings, updateAppSettings } from "../../settings/api/settings";
+import type { AppSettings } from "../../../shared/contracts/settings";
 import { createConfirmedExhibition } from "../api/exhibitions";
 import { ExhibitionFieldsForm } from "../components/ExhibitionFieldsForm";
 import { emptyExhibitionInput } from "../model/defaultExhibition";
 
+function commandError(error: unknown): CommandError {
+  if (
+    typeof error === "object" &&
+    error &&
+    "code" in error &&
+    "message" in error &&
+    "retryable" in error &&
+    "requestId" in error
+  ) {
+    return error as CommandError;
+  }
+  return {
+    code: "unexpected_command_error",
+    message: "分析失败，请稍后重试。",
+    retryable: false,
+    requestId: crypto.randomUUID(),
+  };
+}
+
 export function AddExhibitionPage() {
   const navigate = useNavigate();
   const submitting = useRef(false);
-  const [defaults, setDefaults] = useState<ConfirmedExhibitionInput>();
+  const analyzing = useRef(false);
+  const [settings, setSettings] = useState<AppSettings>();
+  const [manual, setManual] = useState(false);
+  const [flow, dispatch] = useReducer(addFlowReducer, initialAddFlowState);
   const [error, setError] = useState<string>();
 
   useEffect(() => {
     void getAppSettings()
-      .then((settings) =>
-        setDefaults(emptyExhibitionInput(settings.defaultTimeZone)),
-      )
+      .then(setSettings)
       .catch(() => setError("无法读取默认设置。"));
   }, []);
 
   if (error) return <p role="alert">{error}</p>;
-  if (!defaults) return <p role="status">正在准备表单…</p>;
-  return (
-    <section className="content-panel">
-      <div className="page-heading">
-        <div>
+  if (!settings) return <p role="status">正在准备表单…</p>;
+
+  if (manual) {
+    return (
+      <section className="content-panel">
+        <div className="page-heading">
           <p className="eyebrow">手动录入</p>
           <h1>添加展览</h1>
+          <p>填写后需要点击“确认保存”，此前不会写入正式数据。</p>
         </div>
-        <p>填写后需要点击“确认保存”，此前不会写入正式数据。</p>
-      </div>
-      <ExhibitionFieldsForm
-        defaultValues={defaults}
-        onSubmit={async (exhibition) => {
-          if (submitting.current) return;
-          submitting.current = true;
-          try {
-            const created = await createConfirmedExhibition({
-              exhibition,
-              provenance: { kind: "manual" },
-              sourceImageDraftIds: [],
-            });
-            navigate(`/exhibitions/${created.id}`);
-          } catch (error) {
-            submitting.current = false;
-            throw error;
-          }
+        <ExhibitionFieldsForm
+          defaultValues={emptyExhibitionInput(settings.defaultTimeZone)}
+          onSubmit={async (exhibition) => {
+            if (submitting.current) return;
+            submitting.current = true;
+            try {
+              const created = await createConfirmedExhibition({
+                exhibition,
+                provenance: { kind: "manual" },
+                sourceImageDraftIds: [],
+              });
+              navigate(`/exhibitions/${created.id}`);
+            } catch (caught) {
+              submitting.current = false;
+              throw caught;
+            }
+          }}
+        />
+      </section>
+    );
+  }
+
+  if (flow.phase === "reviewing" || flow.phase === "saving") {
+    return (
+      <section className="content-panel">
+        <ExhibitionReviewStep
+          candidate={flow.candidate}
+          receipt={flow.receipt}
+          text={flow.text}
+          timeZone={settings.defaultTimeZone}
+          onBack={() => dispatch({ type: "BACK_TO_SOURCE" })}
+          onSaving={() => dispatch({ type: "CONFIRM_SAVE" })}
+          onSaveFailed={() => dispatch({ type: "SAVE_FAILED" })}
+          onSaved={(exhibitionId) => {
+            dispatch({ type: "SAVE_SUCCEEDED", exhibitionId });
+            navigate(`/exhibitions/${exhibitionId}`);
+          }}
+        />
+      </section>
+    );
+  }
+
+  const sourceText = flow.phase === "saved" ? "" : flow.text;
+  const sourceError =
+    flow.phase === "editing_source" ? (flow.error?.message ?? null) : null;
+  return (
+    <section className="content-panel">
+      <TextSourceStep
+        analyzing={flow.phase === "analyzing"}
+        error={sourceError}
+        text={sourceText}
+        onManual={() => setManual(true)}
+        onTextChange={(text) => dispatch({ type: "EDIT_TEXT", text })}
+        onAnalyze={() => {
+          if (analyzing.current || flow.phase !== "editing_source") return;
+          void (async () => {
+            if (!settings.deepseekNoticeAcknowledged) {
+              if (!window.confirm(DEEPSEEK_DATA_NOTICE)) return;
+              const saved = await updateAppSettings({
+                ...settings,
+                deepseekNoticeAcknowledged: true,
+              });
+              setSettings(saved);
+            }
+            analyzing.current = true;
+            dispatch({ type: "ANALYZE" });
+            try {
+              const { candidate, ...receipt } = await analyzeExhibitionText(
+                flow.text,
+              );
+              dispatch({
+                type: "ANALYSIS_SUCCEEDED",
+                candidate,
+                receipt: receipt satisfies ExtractionReceipt,
+              });
+            } catch (caught) {
+              dispatch({
+                type: "ANALYSIS_FAILED",
+                error: commandError(caught),
+              });
+            } finally {
+              analyzing.current = false;
+            }
+          })();
         }}
       />
     </section>

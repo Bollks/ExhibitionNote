@@ -1,0 +1,15 @@
+{
+  "candidate": {
+    "name": null,
+    "dateKind": "unknown",
+    "startDate": null,
+    "endDateInclusive": null,
+    "venueName": null,
+    "address": null,
+    "openingHoursText": null,
+    "ticketPriceText": null,
+    "notes": null,
+    "warnings": ["原文中没有明确的展览名称"]
+  },
+  "expected": { "accepted": true }
+}

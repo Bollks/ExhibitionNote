@@ -1,0 +1,19 @@
+{
+  "candidate": {
+    "name": "日期错误的候选",
+    "dateKind": "single_day",
+    "startDate": "2026-02-30",
+    "endDateInclusive": "2026-02-30",
+    "venueName": null,
+    "address": null,
+    "openingHoursText": null,
+    "ticketPriceText": null,
+    "notes": null,
+    "warnings": []
+  },
+  "expected": {
+    "accepted": false,
+    "field": "startDate",
+    "code": "invalid_date"
+  }
+}

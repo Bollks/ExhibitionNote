@@ -307,6 +307,133 @@ button:disabled {
   gap: 0.75rem;
   margin-top: 1.5rem;
 }
+
+.settings-layout {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.settings-form,
+.settings-card {
+  display: grid;
+  gap: 0.85rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  background: #fffaf2;
+  border: 1px solid #e3d8c8;
+  border-radius: 0.75rem;
+  box-shadow: 0 0.5rem 1.5rem rgb(77 45 34 / 8%);
+}
+
+.settings-form h1,
+.settings-card h2,
+.backup-policy h2 {
+  margin: 0;
+  color: #3d2c25;
+}
+
+.settings-intro,
+.settings-help,
+.field-help {
+  margin: 0;
+  color: #695c53;
+  line-height: 1.6;
+}
+
+.settings-form > label,
+.credential-form > label,
+.settings-field label {
+  color: #4d4039;
+  font-weight: 700;
+}
+
+.settings-form > input,
+.credential-form > input,
+.settings-field input {
+  width: 100%;
+  padding: 0.7rem 0.8rem;
+  color: #29211d;
+  background: #fff;
+  border: 1px solid #bda996;
+  border-radius: 0.4rem;
+  font: inherit;
+}
+
+.credential-form {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.credential-form > input {
+  min-height: 2.8rem;
+}
+
+.credential-status {
+  width: fit-content;
+  margin: 0;
+  padding: 0.35rem 0.65rem;
+  color: #4d4039;
+  background: #eee4d8;
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+.backup-policy {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+  padding: 1rem;
+  background: #f6efe6;
+  border: 1px solid #e3d8c8;
+  border-radius: 0.6rem;
+}
+
+.backup-policy h2 {
+  font-size: 1.05rem;
+}
+
+.retention-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.85rem;
+}
+
+.settings-field {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+}
+
+.text-source-step {
+  display: grid;
+  gap: 1rem;
+}
+
+.text-source-step h1 {
+  margin: 0 0 0.5rem;
+  color: #3d2c25;
+}
+
+.text-source-step label {
+  color: #4d4039;
+  font-weight: 700;
+}
+
+.text-source-step textarea {
+  width: 100%;
+  min-height: 15rem;
+  padding: 0.85rem;
+  resize: vertical;
+  color: #29211d;
+  background: #fff;
+  border: 1px solid #bda996;
+  border-radius: 0.4rem;
+  font: inherit;
+  line-height: 1.6;
+}
+
+.field-help {
+  font-size: 0.82rem;
+}
 .preserve-lines {
   white-space: pre-wrap;
 }
