@@ -76,6 +76,10 @@ pub fn run() {
                 };
             app.manage(state::AppState::new(runtime));
             app.manage(security::CredentialManager::production());
+            app.manage(
+                services::deepseek::DeepSeekRuntime::production()
+                    .expect("DeepSeek HTTP client initialization failed"),
+            );
             log_safe_event(SafeEvent {
                 operation: SafeOperation::AppStart,
                 elapsed_ms: 0,
@@ -89,6 +93,8 @@ pub fn run() {
             commands::credentials::set_deepseek_api_key,
             commands::credentials::get_deepseek_credential_status,
             commands::credentials::clear_deepseek_api_key,
+            commands::deepseek::analyze_exhibition_text,
+            commands::deepseek::test_deepseek_connection,
             commands::exhibitions::create_confirmed_exhibition,
             commands::exhibitions::get_exhibition,
             commands::exhibitions::list_exhibitions,

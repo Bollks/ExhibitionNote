@@ -4,6 +4,7 @@ import {
   getDeepSeekCredentialStatus,
   setDeepSeekApiKey,
 } from "../api/credentials";
+import { DeepSeekConnectionTest } from "./DeepSeekConnectionTest";
 
 export function DeepSeekCredentialForm() {
   const [configured, setConfigured] = useState<boolean>();
@@ -74,6 +75,7 @@ export function DeepSeekCredentialForm() {
           </button>
         </div>
       </form>
+      <DeepSeekConnectionTest configured={configured === true} />
       {message ? <p role="status">{message}</p> : null}
     </section>
   );
