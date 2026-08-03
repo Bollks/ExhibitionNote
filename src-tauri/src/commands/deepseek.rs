@@ -5,6 +5,8 @@ use crate::security::CredentialManager;
 use crate::services::deepseek::DeepSeekRuntime;
 use crate::services::deepseek::client::DeepSeekError;
 use crate::state::AppState;
+use chrono::Utc;
+use chrono_tz::Tz;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::time::Instant;
@@ -58,9 +60,20 @@ pub async fn analyze_exhibition_text(
     let key_text = std::str::from_utf8(key.as_bytes())
         .map_err(|_| CommandErrorDto::persistence("credential_store_failed"))?;
     let request_id = Uuid::now_v7();
+    let time_zone = settings
+        .default_time_zone
+        .parse::<Tz>()
+        .map_err(|_| CommandErrorDto::unavailable("invalid_stored_settings"))?;
+    let current_date = Utc::now().with_timezone(&time_zone).date_naive();
     let result = deepseek
         .client
-        .analyze(key_text, &settings.deepseek_model, &request.text)
+        .analyze(
+            key_text,
+            &settings.deepseek_model,
+            &request.text,
+            current_date,
+            &settings.default_time_zone,
+        )
         .await
         .map_err(map_error)?;
     let source_hash: [u8; 32] = Sha256::digest(request.text.as_bytes()).into();

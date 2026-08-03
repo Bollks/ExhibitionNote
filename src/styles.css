@@ -403,6 +403,34 @@ button:disabled {
   gap: 0.35rem;
 }
 
+.text-source-step {
+  display: grid;
+  gap: 1rem;
+}
+
+.text-source-step h1 {
+  margin: 0 0 0.5rem;
+  color: #3d2c25;
+}
+
+.text-source-step label {
+  color: #4d4039;
+  font-weight: 700;
+}
+
+.text-source-step textarea {
+  width: 100%;
+  min-height: 15rem;
+  padding: 0.85rem;
+  resize: vertical;
+  color: #29211d;
+  background: #fff;
+  border: 1px solid #bda996;
+  border-radius: 0.4rem;
+  font: inherit;
+  line-height: 1.6;
+}
+
 .field-help {
   font-size: 0.82rem;
 }

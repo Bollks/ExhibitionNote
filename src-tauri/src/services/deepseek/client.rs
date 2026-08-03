@@ -2,6 +2,7 @@ use crate::services::deepseek::prompt::{SYSTEM_PROMPT_V1, user_message};
 use crate::services::deepseek::types::{
     ChatRequest, ChatResponse, Message, ModelsResponse, ResponseFormat, Thinking,
 };
+use chrono::NaiveDate;
 use futures_util::StreamExt;
 use reqwest::{Client, Response, StatusCode};
 use serde_json::Value;
@@ -75,13 +76,15 @@ impl DeepSeekClient {
         api_key: &str,
         model: &str,
         source_text: &str,
+        current_date: NaiveDate,
+        time_zone: &str,
     ) -> Result<AnalysisResult, DeepSeekError> {
         if source_text.chars().count() > 100_000 || source_text.trim().is_empty() {
             return Err(DeepSeekError::InvalidInput);
         }
         tokio::time::timeout(
             OUTER_TIMEOUT,
-            self.analyze_inner(api_key, model, source_text),
+            self.analyze_inner(api_key, model, source_text, current_date, time_zone),
         )
         .await
         .map_err(|_| DeepSeekError::Network)?
@@ -92,8 +95,11 @@ impl DeepSeekClient {
         api_key: &str,
         model: &str,
         source_text: &str,
+        current_date: NaiveDate,
+        time_zone: &str,
     ) -> Result<AnalysisResult, DeepSeekError> {
-        let user_content = user_message(source_text).map_err(|_| DeepSeekError::InvalidInput)?;
+        let user_content = user_message(source_text, current_date, time_zone)
+            .map_err(|_| DeepSeekError::InvalidInput)?;
         for attempt in 1..=2 {
             let request = ChatRequest {
                 model,

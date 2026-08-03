@@ -13,8 +13,8 @@ interface ExhibitionFieldsFormProps {
 }
 
 const optionalFields = [
-  ["venueName", "场馆名称", 1_000],
-  ["address", "地址", 1_000],
+  ["venueName", "场馆或具体地点", 1_000],
+  ["address", "详细地址（原文没有则留空）", 1_000],
   ["openingHoursText", "开放时间", 2_000],
   ["ticketPriceText", "票价", 2_000],
   ["sourceUrl", "来源链接", 2_048],

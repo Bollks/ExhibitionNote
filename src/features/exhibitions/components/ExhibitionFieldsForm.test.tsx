@@ -26,6 +26,10 @@ describe("ExhibitionFieldsForm", () => {
       <ExhibitionFieldsForm defaultValues={defaults} onSubmit={vi.fn()} />,
     );
 
+    expect(screen.getByLabelText("场馆或具体地点")).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("详细地址（原文没有则留空）"),
+    ).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText("展期类型"), "unknown");
     expect(screen.queryByLabelText("开始日期")).not.toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText("展期类型"), "single_day");

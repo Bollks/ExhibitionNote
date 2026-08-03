@@ -18,16 +18,16 @@ export function TextSourceStep({
   onManual,
 }: Props) {
   return (
-    <section>
+    <section className="text-source-step">
       <h1>添加展览</h1>
-      <label>
-        粘贴展览介绍文字
-        <textarea
-          rows={10}
-          value={text}
-          onChange={(event) => onTextChange(event.target.value)}
-        />
-      </label>
+      <label htmlFor="exhibition-source-text">粘贴展览介绍文字</label>
+      <textarea
+        id="exhibition-source-text"
+        placeholder="在此粘贴展览名称、日期、地点、开放时间、票价等介绍文字"
+        rows={10}
+        value={text}
+        onChange={(event) => onTextChange(event.target.value)}
+      />
       <DeepSeekDataNotice />
       {error ? <p role="alert">{error}</p> : null}
       <div className="action-row">

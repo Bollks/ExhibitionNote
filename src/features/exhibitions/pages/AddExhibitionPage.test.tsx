@@ -71,6 +71,9 @@ it("does not write before confirmation and ignores a fast double click", async (
     </MemoryRouter>,
   );
   await screen.findByRole("button", { name: "完全手动填写" });
+  expect(
+    screen.getByPlaceholderText(/在此粘贴展览名称、日期、地点/),
+  ).toBeVisible();
   await user.click(screen.getByRole("button", { name: "完全手动填写" }));
   await user.type(screen.getByLabelText("展览名称"), "手动录入展览");
   expect(createConfirmedExhibition).not.toHaveBeenCalled();
