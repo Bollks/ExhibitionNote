@@ -27,6 +27,9 @@ it("shows status without ever prefilling or retaining the API key", async () => 
   const key = "sk-test-do-not-retain";
   render(<DeepSeekCredentialForm />);
   expect(await screen.findByText(/未配置/)).toBeInTheDocument();
+  expect(
+    screen.getByPlaceholderText("在此粘贴 DeepSeek API Key"),
+  ).toBeVisible();
   await user.type(screen.getByLabelText("API Key"), key);
   await user.dblClick(screen.getByRole("button", { name: "保存 API Key" }));
   expect(setKey).toHaveBeenCalledTimes(1);

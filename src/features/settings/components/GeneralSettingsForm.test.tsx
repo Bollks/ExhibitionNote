@@ -52,4 +52,14 @@ describe("GeneralSettingsForm", () => {
       screen.getByText("每日保留份数必须在 1 到 100 之间。"),
     ).toBeVisible();
   });
+
+  it("explains that retention controls belong to the later backup feature", () => {
+    render(<GeneralSettingsForm initialSettings={settings} onSave={vi.fn()} />);
+
+    expect(screen.getByText("自动备份（后续功能）")).toBeVisible();
+    expect(
+      screen.getByText(/最近若干个不同日期，各保留当天最新的一份/),
+    ).toBeVisible();
+    expect(screen.getByText(/数据库升级、导入或恢复前生成/)).toBeVisible();
+  });
 });

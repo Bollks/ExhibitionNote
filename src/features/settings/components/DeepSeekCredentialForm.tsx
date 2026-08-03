@@ -21,8 +21,11 @@ export function DeepSeekCredentialForm() {
   return (
     <section className="settings-card" aria-labelledby="deepseek-key-heading">
       <h2 id="deepseek-key-heading">DeepSeek API Key</h2>
-      <p>
-        状态：
+      <p className="settings-help">
+        密钥仅保存在这台电脑的 Windows 凭据管理器中，不会写入展览数据库。
+      </p>
+      <p className="credential-status">
+        当前状态：
         {configured === undefined
           ? "正在读取…"
           : configured
@@ -30,6 +33,7 @@ export function DeepSeekCredentialForm() {
             : "未配置"}
       </p>
       <form
+        className="credential-form"
         onSubmit={(event) => {
           event.preventDefault();
           if (saving.current || !apiKey.trim()) return;
@@ -46,15 +50,17 @@ export function DeepSeekCredentialForm() {
             });
         }}
       >
-        <label>
-          API Key
-          <input
-            autoComplete="off"
-            type="password"
-            value={apiKey}
-            onChange={(event) => setApiKey(event.target.value)}
-          />
-        </label>
+        <label htmlFor="deepseek-api-key">API Key</label>
+        <input
+          id="deepseek-api-key"
+          autoCapitalize="none"
+          autoComplete="off"
+          placeholder="在此粘贴 DeepSeek API Key"
+          spellCheck={false}
+          type="password"
+          value={apiKey}
+          onChange={(event) => setApiKey(event.target.value)}
+        />
         <div className="action-row">
           <button type="submit">保存 API Key</button>
           <button
