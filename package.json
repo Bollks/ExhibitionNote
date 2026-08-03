@@ -9,6 +9,7 @@
     "build": "tsc -b && vite build",
     "tauri": "tauri",
     "typecheck": "tsc -b --pretty false",
+    "check:confirmation-boundary": "node scripts/check-confirmation-boundary.mjs",
     "lint": "eslint . --max-warnings 0",
     "format:check": "prettier --check .",
     "test": "vitest",

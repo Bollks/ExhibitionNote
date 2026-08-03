@@ -2,6 +2,7 @@ use crate::clock::{SystemClock, UuidV7Generator};
 use crate::db::exhibition_repository::{ExhibitionDto, ExhibitionListQuery, ExhibitionPageDto};
 use crate::domain::exhibition::CreateConfirmedExhibitionRequestDto;
 use crate::error::CommandErrorDto;
+use crate::services::deepseek::DeepSeekRuntime;
 use crate::services::exhibitions::{
     DeleteExhibitionRequestDto, DeleteExhibitionResultDto, ExhibitionServiceError,
     SetExhibitionArchivedRequestDto, SetExhibitionLifecycleRequestDto, UpdateExhibitionRequestDto,
@@ -27,6 +28,7 @@ pub struct CalendarRangeQuery {
 #[tauri::command]
 pub async fn create_confirmed_exhibition(
     state: State<'_, AppState>,
+    deepseek: State<'_, DeepSeekRuntime>,
     request: CreateConfirmedExhibitionRequestDto,
 ) -> Result<ExhibitionDto, CommandErrorDto> {
     let services = ready(&state).await?;
@@ -34,6 +36,7 @@ pub async fn create_confirmed_exhibition(
         &services.database,
         &services.write_gate,
         request,
+        Some(&deepseek.receipts),
         &SystemClock,
         &UuidV7Generator,
     )
@@ -164,6 +167,11 @@ fn map_error(error: ExhibitionServiceError) -> CommandErrorDto {
         ExhibitionServiceError::FeatureNotReady => {
             CommandErrorDto::business("feature_not_ready", "DeepSeek 分析功能尚未启用。", false)
         }
+        ExhibitionServiceError::InvalidExtractionReceipt => CommandErrorDto::business(
+            "invalid_extraction_receipt",
+            "本次分析结果已失效，请重新分析。",
+            false,
+        ),
         ExhibitionServiceError::OcrNotEnabled => {
             CommandErrorDto::business("ocr_not_enabled", "图片识别功能尚未启用。", false)
         }

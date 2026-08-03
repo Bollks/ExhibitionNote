@@ -11,11 +11,14 @@ use crate::domain::exhibition::{
     ConfirmedExhibitionInputDto, CreateConfirmedExhibitionRequestDto, CreatedVia,
     CreationProvenanceDto, LifecycleStatus,
 };
+use crate::services::deepseek::receipt_registry::DeepSeekReceiptRegistry;
 use crate::write_gate::DataWriteGate;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Instant;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -59,6 +62,7 @@ pub struct DeleteExhibitionResultDto {
 pub enum ExhibitionServiceError {
     Validation(BTreeMap<String, String>),
     FeatureNotReady,
+    InvalidExtractionReceipt,
     OcrNotEnabled,
     NotFound,
     RevisionConflict,
@@ -70,6 +74,7 @@ impl ExhibitionServiceError {
         match self {
             Self::Validation(_) => "validation_failed",
             Self::FeatureNotReady => "feature_not_ready",
+            Self::InvalidExtractionReceipt => "invalid_extraction_receipt",
             Self::OcrNotEnabled => "ocr_not_enabled",
             Self::NotFound => "not_found",
             Self::RevisionConflict => "revision_conflict",
@@ -82,44 +87,62 @@ pub async fn create_confirmed_exhibition(
     database: &Database,
     write_gate: &Arc<DataWriteGate>,
     mut request: CreateConfirmedExhibitionRequestDto,
+    receipt_registry: Option<&Arc<DeepSeekReceiptRegistry>>,
     clock: &dyn Clock,
     ids: &dyn IdGenerator,
 ) -> Result<ExhibitionDto, ExhibitionServiceError> {
     if !request.source_image_draft_ids.is_empty() {
         return Err(ExhibitionServiceError::OcrNotEnabled);
     }
-    let created_via = match request.provenance {
-        CreationProvenanceDto::Manual => CreatedVia::Manual,
-        CreationProvenanceDto::DeepSeek { .. } => {
-            return Err(ExhibitionServiceError::FeatureNotReady);
-        }
-    };
     request
         .validate_and_normalize()
         .map_err(ExhibitionServiceError::Validation)?;
     let now = clock
         .now_ms()
         .map_err(|_| ExhibitionServiceError::Persistence)?;
+    let permit = write_gate.acquire().await;
+    write_gate
+        .verify(&permit)
+        .map_err(|_| ExhibitionServiceError::Persistence)?;
+    let operation_id = ids.next_id();
+    let (created_via, extraction_model, extraction_schema_version, lease) = match request.provenance
+    {
+        CreationProvenanceDto::Manual => (CreatedVia::Manual, None, None, None),
+        CreationProvenanceDto::DeepSeek { receipt_id } => {
+            let registry = receipt_registry.ok_or(ExhibitionServiceError::FeatureNotReady)?;
+            let source_hash: [u8; 32] =
+                Sha256::digest(request.exhibition.original_text.as_bytes()).into();
+            let lease = registry
+                .reserve(receipt_id, operation_id, source_hash, Instant::now())
+                .map_err(|_| ExhibitionServiceError::InvalidExtractionReceipt)?;
+            (
+                CreatedVia::DeepseekConfirmed,
+                Some(lease.trusted_model().to_owned()),
+                Some(i64::from(lease.trusted_schema_version())),
+                Some(lease),
+            )
+        }
+    };
     let record = NewExhibitionRecord {
-        id: ids.next_id(),
+        id: operation_id,
         exhibition: request.exhibition,
         created_via,
         lifecycle_status: LifecycleStatus::Active,
         archived_at_ms: None,
-        extraction_model: None,
-        extraction_schema_version: None,
+        extraction_model,
+        extraction_schema_version,
         confirmed_at_ms: now,
         revision: 1,
         created_at_ms: now,
         updated_at_ms: now,
     };
-    let permit = write_gate.acquire().await;
-    write_gate
-        .verify(&permit)
-        .map_err(|_| ExhibitionServiceError::Persistence)?;
-    create_exhibition(database, record)
+    let created = create_exhibition(database, record)
         .await
-        .map_err(map_repository)
+        .map_err(map_repository)?;
+    if let Some(lease) = lease {
+        lease.consume_after_commit();
+    }
+    Ok(created)
 }
 
 pub async fn get_exhibition(

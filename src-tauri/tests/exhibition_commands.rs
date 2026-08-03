@@ -28,11 +28,15 @@ use domain::exhibition::{
 };
 use durable_fs::PlatformDurableFs;
 use generation::startup::reconcile_startup;
+use services::deepseek::receipt_registry::DeepSeekReceiptRegistry;
 use services::exhibitions::{
     DeleteExhibitionRequestDto, SetExhibitionArchivedRequestDto, SetExhibitionLifecycleRequestDto,
     UpdateExhibitionRequestDto, create_confirmed_exhibition, delete_exhibition, list_exhibitions,
     set_exhibition_archived, set_exhibition_lifecycle, update_exhibition,
 };
+use sha2::{Digest, Sha256};
+use std::sync::Arc;
+use std::time::Instant;
 use tempfile::tempdir;
 use uuid::Uuid;
 
@@ -90,6 +94,7 @@ async fn manual_create_owns_all_identity_status_and_audit_fields() {
         &runtime.database,
         &runtime.write_gate,
         request("  用户确认的展览  "),
+        None,
         &FakeClock(123_456),
         &FakeIds(id),
     )
@@ -125,6 +130,7 @@ async fn rejects_unissued_deepseek_provenance_and_ocr_drafts_without_writes() {
             &runtime.database,
             &runtime.write_gate,
             deepseek,
+            None,
             &FakeClock(1),
             &FakeIds(id)
         )
@@ -141,6 +147,7 @@ async fn rejects_unissued_deepseek_provenance_and_ocr_drafts_without_writes() {
             &runtime.database,
             &runtime.write_gate,
             ocr,
+            None,
             &FakeClock(1),
             &FakeIds(id)
         )
@@ -170,6 +177,59 @@ async fn rejects_unissued_deepseek_provenance_and_ocr_drafts_without_writes() {
 }
 
 #[tokio::test]
+async fn accepts_one_trusted_deepseek_receipt_and_consumes_it_after_commit() {
+    let (_directory, runtime) = runtime().await;
+    let record_id = Uuid::parse_str("018f89f0-8904-7cc5-b824-2f540120f25f").unwrap();
+    let registry = Arc::new(DeepSeekReceiptRegistry::default());
+    let source_hash: [u8; 32] = Sha256::digest(b"").into();
+    let receipt_id = registry
+        .issue(
+            Uuid::now_v7(),
+            "deepseek-v4-flash".into(),
+            1,
+            source_hash,
+            Instant::now(),
+        )
+        .unwrap();
+    let mut deepseek = request("用户复核后的模型记录");
+    deepseek.provenance = CreationProvenanceDto::DeepSeek { receipt_id };
+    let created = create_confirmed_exhibition(
+        &runtime.database,
+        &runtime.write_gate,
+        deepseek.clone(),
+        Some(&registry),
+        &FakeClock(1),
+        &FakeIds(record_id),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        created.created_via,
+        domain::exhibition::CreatedVia::DeepseekConfirmed
+    );
+    assert_eq!(
+        created.extraction_model.as_deref(),
+        Some("deepseek-v4-flash")
+    );
+    assert_eq!(created.extraction_schema_version, Some(1));
+    assert_eq!(
+        create_confirmed_exhibition(
+            &runtime.database,
+            &runtime.write_gate,
+            deepseek,
+            Some(&registry),
+            &FakeClock(2),
+            &FakeIds(Uuid::now_v7()),
+        )
+        .await
+        .unwrap_err()
+        .code(),
+        "invalid_extraction_receipt"
+    );
+    runtime.database.close().await.unwrap();
+}
+
+#[tokio::test]
 async fn mutations_increment_revision_and_reject_stale_writers() {
     let (_directory, runtime) = runtime().await;
     let id = Uuid::parse_str("018f89f0-8904-7cc5-b824-2f540120f25f").unwrap();
@@ -177,6 +237,7 @@ async fn mutations_increment_revision_and_reject_stale_writers() {
         &runtime.database,
         &runtime.write_gate,
         request("初始"),
+        None,
         &FakeClock(10),
         &FakeIds(id),
     )
