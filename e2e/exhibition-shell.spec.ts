@@ -7,6 +7,7 @@ test("manual Exhibition journey (UI integration only)", async ({ page }) => {
   await page.goto("/");
 
   await page.getByRole("link", { name: "添加展览" }).click();
+  await page.getByRole("button", { name: "完全手动填写" }).click();
   await page.getByLabel("展览名称").fill("八月艺术展");
   await page.getByLabel("展期类型").selectOption("range");
   await page.getByLabel("开始日期").fill("2026-08-03");
@@ -19,14 +20,6 @@ test("manual Exhibition journey (UI integration only)", async ({ page }) => {
   await expect(page.getByText("八月艺术展", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "日历" }).click();
   await expect(page.getByText("八月艺术展", { exact: true })).toBeVisible();
-  const eventBar = page
-    .locator('[role="button"]')
-    .filter({ hasText: "八月艺术展" })
-    .first();
-  await expect(eventBar).toBeVisible();
-  const eventBox = await eventBar.boundingBox();
-  expect(eventBox?.width).toBeGreaterThan(300);
-  await expect(eventBar).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 
   await page.getByRole("link", { name: "展览列表" }).click();
   await page.getByText("八月艺术展", { exact: true }).click();

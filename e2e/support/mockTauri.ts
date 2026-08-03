@@ -93,6 +93,18 @@ export function installMockTauri() {
         });
       }
 
+      if (command === "get_deepseek_credential_status") {
+        return Promise.resolve({ configured: false });
+      }
+
+      if (command === "set_deepseek_api_key") {
+        return Promise.resolve({ configured: true });
+      }
+
+      if (command === "clear_deepseek_api_key") {
+        return Promise.resolve({ configured: false });
+      }
+
       const payload = (args ?? {}) as {
         id?: string;
         request?: Record<string, unknown>;
