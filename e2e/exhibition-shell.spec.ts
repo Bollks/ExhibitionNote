@@ -12,7 +12,7 @@ test("manual Exhibition journey (UI integration only)", async ({ page }) => {
   await page.getByLabel("展期类型").selectOption("range");
   await page.getByLabel("开始日期").fill("2026-08-03");
   await page.getByLabel("结束日期（包含当天）").fill("2026-08-06");
-  await page.getByLabel("场馆名称").fill("城市美术馆");
+  await page.getByLabel("场馆或具体地点").fill("城市美术馆");
   await page.getByRole("button", { name: "确认保存" }).click();
   await expect(page.getByRole("heading", { name: "八月艺术展" })).toBeVisible();
 
