@@ -7,6 +7,7 @@ pub mod durable_fs;
 pub mod error;
 pub mod generation;
 pub mod logging;
+pub mod security;
 pub mod services;
 pub mod single_instance;
 pub mod state;
@@ -74,6 +75,7 @@ pub fn run() {
                     Err(reason) => state::RuntimeMode::RecoveryRequired(reason),
                 };
             app.manage(state::AppState::new(runtime));
+            app.manage(security::CredentialManager::production());
             log_safe_event(SafeEvent {
                 operation: SafeOperation::AppStart,
                 elapsed_ms: 0,
@@ -84,6 +86,9 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::app::get_app_info,
+            commands::credentials::set_deepseek_api_key,
+            commands::credentials::get_deepseek_credential_status,
+            commands::credentials::clear_deepseek_api_key,
             commands::exhibitions::create_confirmed_exhibition,
             commands::exhibitions::get_exhibition,
             commands::exhibitions::list_exhibitions,
