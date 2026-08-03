@@ -1,0 +1,16 @@
+{
+  "candidate": {
+    "name": "包含额外字段的候选",
+    "dateKind": "unknown",
+    "startDate": null,
+    "endDateInclusive": null,
+    "venueName": null,
+    "address": null,
+    "openingHoursText": null,
+    "ticketPriceText": null,
+    "notes": null,
+    "warnings": [],
+    "confidence": 0.99
+  },
+  "expected": { "accepted": false, "code": "invalid_shape" }
+}
