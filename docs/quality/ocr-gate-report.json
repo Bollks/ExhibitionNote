@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "decision": "not_measured",
+  "enabled": false,
+  "model": "PP-OCRv6_small",
+  "createdAt": "2026-08-06",
+  "corpus": {
+    "status": "unavailable",
+    "requiredImages": 30,
+    "measuredImages": 0
+  },
+  "automatedEvidence": {
+    "baseBuildExcludesOcrResources": true,
+    "offlineAssetLockVerified": true,
+    "ocrBuildResourceBytes": 91962432,
+    "resourceLimitBytes": 83886080,
+    "resourceGatePassed": false
+  },
+  "failedGates": ["not_measured"],
+  "notes": [
+    "No representative 30-image corpus was available, so accuracy and native timing were not measured.",
+    "The current OCR development build is also 8076352 bytes over the release resource limit.",
+    "The base MVP therefore keeps image OCR disabled while retaining the implementation for later optimization and measurement."
+  ]
+}
