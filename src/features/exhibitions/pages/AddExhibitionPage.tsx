@@ -12,6 +12,8 @@ import { ExhibitionReviewStep } from "../../extraction/components/ExhibitionRevi
 import { TextSourceStep } from "../../extraction/components/TextSourceStep";
 import { getAppSettings, updateAppSettings } from "../../settings/api/settings";
 import type { AppSettings } from "../../../shared/contracts/settings";
+import { ocrRuntime } from "../../../config/features";
+import { ImageInputPanel } from "../../ocr/components/ImageInputPanel";
 import { createConfirmedExhibition } from "../api/exhibitions";
 import { ExhibitionFieldsForm } from "../components/ExhibitionFieldsForm";
 import { emptyExhibitionInput } from "../model/defaultExhibition";
@@ -108,6 +110,13 @@ export function AddExhibitionPage() {
     flow.phase === "editing_source" ? (flow.error?.message ?? null) : null;
   return (
     <section className="content-panel">
+      {ocrRuntime.enabled ? (
+        <ImageInputPanel
+          runtime={ocrRuntime}
+          text={sourceText}
+          onTextChange={(text) => dispatch({ type: "EDIT_TEXT", text })}
+        />
+      ) : null}
       <TextSourceStep
         analyzing={flow.phase === "analyzing"}
         error={sourceError}

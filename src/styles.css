@@ -431,6 +431,83 @@ button:disabled {
   line-height: 1.6;
 }
 
+.image-input-panel,
+.ocr-review-panel {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.image-input-panel {
+  margin-bottom: 1.25rem;
+  padding: 1rem;
+  background: #f6efe6;
+  border: 1px solid #e3d8c8;
+  border-radius: 0.6rem;
+}
+
+.image-input-panel h2,
+.image-input-panel p {
+  margin: 0;
+}
+
+.image-input-panel input[type="file"] {
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  clip: rect(0 0 0 0);
+}
+
+.ocr-image-list,
+.ocr-lines {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ocr-image-list li {
+  display: grid;
+  grid-template-columns: minmax(5rem, 8rem) 1fr;
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.ocr-image-list img {
+  width: 100%;
+  max-height: 8rem;
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid #cdbdab;
+  border-radius: 0.4rem;
+}
+
+.ocr-lines li {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+  padding: 0.45rem 0.6rem;
+  background: #fff;
+  border-radius: 0.35rem;
+}
+
+.ocr-line-low {
+  color: #744b00;
+  background: #fff1c7 !important;
+}
+
+.ocr-review-panel textarea {
+  width: 100%;
+  padding: 0.75rem;
+  resize: vertical;
+  color: #29211d;
+  background: #fff;
+  border: 1px solid #bda996;
+  border-radius: 0.4rem;
+  font: inherit;
+}
+
 .field-help {
   font-size: 0.82rem;
 }

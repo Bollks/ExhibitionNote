@@ -4,5 +4,6 @@ src-tauri/icons/
 src-tauri/gen/
 src/features/ocr/vendor/models/
 src/features/ocr/vendor/ort/*.wasm
+src/features/ocr/vendor/ort/*.mjs
 benchmarks/ocr/corpus.local/
 docs/superpowers/
