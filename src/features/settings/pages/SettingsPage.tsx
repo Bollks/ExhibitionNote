@@ -4,6 +4,7 @@ import { getAppSettings, updateAppSettings } from "../api/settings";
 import { GeneralSettingsForm } from "../components/GeneralSettingsForm";
 import { DeepSeekCredentialForm } from "../components/DeepSeekCredentialForm";
 import { BackupRestorePanel } from "../../backup/components/BackupRestorePanel";
+import { ImportExportPanel } from "../../transfer/components/ImportExportPanel";
 
 export function SettingsPage() {
   const [settings, setSettings] = useState<AppSettings>();
@@ -29,6 +30,7 @@ export function SettingsPage() {
       />
       <DeepSeekCredentialForm />
       <BackupRestorePanel />
+      <ImportExportPanel />
     </div>
   );
 }

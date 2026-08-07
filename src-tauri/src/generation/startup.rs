@@ -145,6 +145,7 @@ where
         database,
         write_gate: DataWriteGate::new(),
         backup_running: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        import_sessions: std::sync::Arc::new(crate::transfer::ImportSessionRegistry::default()),
         #[cfg(feature = "ocr")]
         image_drafts,
     })

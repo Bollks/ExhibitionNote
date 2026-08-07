@@ -9,3 +9,4 @@ pub mod exhibitions;
 pub mod restore;
 pub mod settings;
 pub mod startup;
+pub mod transfer;

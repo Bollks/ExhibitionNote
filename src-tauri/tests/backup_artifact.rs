@@ -18,6 +18,8 @@ mod generation;
 mod services;
 #[path = "../src/state.rs"]
 mod state;
+#[path = "../src/transfer/mod.rs"]
+mod transfer;
 #[path = "../src/write_gate.rs"]
 mod write_gate;
 

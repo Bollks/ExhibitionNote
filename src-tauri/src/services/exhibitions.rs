@@ -146,6 +146,7 @@ pub async fn create_confirmed_exhibition(
 }
 
 #[cfg(feature = "ocr")]
+#[allow(clippy::too_many_arguments)]
 pub async fn create_confirmed_exhibition_with_images(
     database: &Database,
     write_gate: &Arc<DataWriteGate>,

@@ -218,10 +218,10 @@ impl Drop for ImageDraftReservation {
         }
         if let Ok(mut entries) = self.inner.entries.lock() {
             for draft in &self.drafts {
-                if let Some(entry) = entries.get_mut(&draft.draft_id) {
-                    if entry.state == DraftState::Reserved(self.operation_id) {
-                        entry.state = DraftState::Available;
-                    }
+                if let Some(entry) = entries.get_mut(&draft.draft_id)
+                    && entry.state == DraftState::Reserved(self.operation_id)
+                {
+                    entry.state = DraftState::Available;
                 }
             }
         }

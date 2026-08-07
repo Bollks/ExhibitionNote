@@ -12,6 +12,7 @@ pub mod security;
 pub mod services;
 pub mod single_instance;
 pub mod state;
+pub mod transfer;
 pub mod write_gate;
 
 use app_paths::AppPaths;
@@ -52,6 +53,11 @@ macro_rules! app_invoke_handler {
             commands::restore::restore_backup,
             commands::app_directories::open_data_directory,
             commands::app_directories::open_backup_directory,
+            commands::transfer::export_json,
+            commands::transfer::export_csv,
+            commands::transfer::preview_import,
+            commands::transfer::commit_import,
+            commands::transfer::cancel_import,
             commands::attachments::stage_source_image,
             commands::attachments::discard_source_image_draft,
             commands::attachments::list_exhibition_source_images,
@@ -87,7 +93,12 @@ macro_rules! app_invoke_handler {
             commands::backup::delete_backup,
             commands::restore::restore_backup,
             commands::app_directories::open_data_directory,
-            commands::app_directories::open_backup_directory
+            commands::app_directories::open_backup_directory,
+            commands::transfer::export_json,
+            commands::transfer::export_csv,
+            commands::transfer::preview_import,
+            commands::transfer::commit_import,
+            commands::transfer::cancel_import
         ]
     };
 }
@@ -127,6 +138,7 @@ pub fn run() {
                 request_id: uuid::Uuid::now_v7(),
             });
         }))
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let runtime =
                 match initialize_paths_and_logging(AppPaths::from_app_handle(app.handle())) {
