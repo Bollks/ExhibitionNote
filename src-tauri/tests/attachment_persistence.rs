@@ -1,6 +1,9 @@
 #![cfg(feature = "ocr")]
 #![allow(dead_code, unused_imports)]
 
+#[path = "../src/artifact/mod.rs"]
+mod artifact;
+
 #[path = "../src/app_paths.rs"]
 mod app_paths;
 #[path = "../src/clock.rs"]

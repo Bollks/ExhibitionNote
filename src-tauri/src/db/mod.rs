@@ -1,3 +1,4 @@
+pub mod backup_repository;
 mod connection;
 pub mod exhibition_repository;
 mod migrations;

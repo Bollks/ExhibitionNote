@@ -3,6 +3,7 @@ import type { AppSettings } from "../../../shared/contracts/settings";
 import { getAppSettings, updateAppSettings } from "../api/settings";
 import { GeneralSettingsForm } from "../components/GeneralSettingsForm";
 import { DeepSeekCredentialForm } from "../components/DeepSeekCredentialForm";
+import { BackupRestorePanel } from "../../backup/components/BackupRestorePanel";
 
 export function SettingsPage() {
   const [settings, setSettings] = useState<AppSettings>();
@@ -27,6 +28,7 @@ export function SettingsPage() {
         }}
       />
       <DeepSeekCredentialForm />
+      <BackupRestorePanel />
     </div>
   );
 }

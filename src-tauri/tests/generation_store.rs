@@ -1,4 +1,10 @@
 #![allow(dead_code, unused_imports)] // This harness compiles the same source modules with their test-only constructor.
+#[path = "../src/artifact/mod.rs"]
+mod artifact;
+#[path = "../src/clock.rs"]
+mod clock;
+#[path = "../src/services/mod.rs"]
+mod services;
 
 #[path = "../src/app_paths.rs"]
 mod app_paths;

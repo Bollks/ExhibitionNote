@@ -1,4 +1,5 @@
 pub mod app_paths;
+pub mod artifact;
 pub mod clock;
 pub mod commands;
 pub mod db;
@@ -44,6 +45,13 @@ macro_rules! app_invoke_handler {
             commands::settings::get_app_settings,
             commands::settings::update_app_settings,
             commands::startup::get_startup_status,
+            commands::backup::create_manual_backup,
+            commands::backup::list_backups,
+            commands::backup::verify_backup,
+            commands::backup::delete_backup,
+            commands::restore::restore_backup,
+            commands::app_directories::open_data_directory,
+            commands::app_directories::open_backup_directory,
             commands::attachments::stage_source_image,
             commands::attachments::discard_source_image_draft,
             commands::attachments::list_exhibition_source_images,
@@ -72,7 +80,14 @@ macro_rules! app_invoke_handler {
             commands::exhibitions::delete_exhibition,
             commands::settings::get_app_settings,
             commands::settings::update_app_settings,
-            commands::startup::get_startup_status
+            commands::startup::get_startup_status,
+            commands::backup::create_manual_backup,
+            commands::backup::list_backups,
+            commands::backup::verify_backup,
+            commands::backup::delete_backup,
+            commands::restore::restore_backup,
+            commands::app_directories::open_data_directory,
+            commands::app_directories::open_backup_directory
         ]
     };
 }
@@ -134,6 +149,10 @@ pub fn run() {
                 services::deepseek::DeepSeekRuntime::production()
                     .expect("DeepSeek HTTP client initialization failed"),
             );
+            let scheduler_handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                run_backup_scheduler(scheduler_handle).await;
+            });
             log_safe_event(SafeEvent {
                 operation: SafeOperation::AppStart,
                 elapsed_ms: 0,
@@ -150,6 +169,37 @@ pub fn run() {
                 flush_log_sink();
             }
         });
+}
+
+async fn run_backup_scheduler(app: tauri::AppHandle) {
+    loop {
+        let state = app.state::<state::AppState>();
+        if let Ok(services) = state.ready().await {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|value| value.as_millis() as i64)
+                .unwrap_or(0);
+            if services::backup::automatic_backup_due(&services, now).unwrap_or(false)
+                && services::backup::create_backup(
+                    &services,
+                    artifact::manifest::BackupKind::Automatic,
+                )
+                .await
+                .is_ok()
+                && let Ok(settings) =
+                    db::settings_repository::get_app_settings(&services.database).await
+            {
+                let policy = settings.backup_policy;
+                let _ = services::backup::apply_retention(
+                    &services,
+                    usize::from(policy.daily_retention),
+                    usize::from(policy.weekly_retention),
+                    usize::from(policy.safety_retention),
+                );
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(30 * 60)).await;
+    }
 }
 
 #[cfg(test)]
