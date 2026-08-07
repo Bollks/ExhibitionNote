@@ -10,6 +10,10 @@ rust-version = "1.97.1"
 name = "exhibition_note_lib"
 crate-type = ["cdylib", "rlib"]
 
+[features]
+default = []
+ocr = ["dep:image", "dep:webp"]
+
 [build-dependencies]
 tauri-build = { version = "=2.6.3", features = [] }
 
@@ -17,6 +21,7 @@ tauri-build = { version = "=2.6.3", features = [] }
 chrono = { version = "=0.4.45", features = ["serde"] }
 chrono-tz = "=0.10.4"
 futures-util = "=0.3.31"
+image = { version = "=0.25.10", optional = true }
 log = "=0.4.33"
 reqwest = { version = "=0.13.4", features = ["json", "stream"] }
 serde = { version = "=1.0.229", features = ["derive"] }
@@ -30,6 +35,7 @@ tokio-rusqlite = "=0.7.0"
 url = "=2.5.8"
 uuid = { version = "=1.24.0", features = ["serde", "v7"] }
 windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_Security_Credentials"] }
+webp = { version = "=0.3.1", optional = true }
 zeroize = "=1.9.0"
 
 [dev-dependencies]
