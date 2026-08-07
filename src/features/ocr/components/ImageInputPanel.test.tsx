@@ -4,6 +4,7 @@ import { useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { OcrClient } from "../runtime/contracts";
 import { ImageInputPanel } from "./ImageInputPanel";
+import { invokeMock } from "../../../test/tauri";
 
 const recognize = vi.fn<OcrClient["recognize"]>();
 const dispose = vi.fn<OcrClient["dispose"]>();
@@ -26,6 +27,13 @@ beforeEach(() => {
   dispose.mockReset().mockResolvedValue(undefined);
   vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:preview");
   vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+  invokeMock.mockReset().mockResolvedValue({
+    draftId: "018f89f0-8904-7cc5-b824-2f540120f25f",
+    mimeType: "image/png",
+    width: 1,
+    height: 1,
+    byteCount: 8,
+  });
 });
 
 it("recognizes a local image and exposes only editable combined text", async () => {

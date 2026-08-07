@@ -8,6 +8,8 @@ pub struct RuntimeServices {
     pub generation: GenerationLayout,
     pub database: Database,
     pub write_gate: Arc<DataWriteGate>,
+    #[cfg(feature = "ocr")]
+    pub image_drafts: Arc<crate::services::image_drafts::ImageDraftRegistry>,
 }
 
 pub enum RuntimeMode {

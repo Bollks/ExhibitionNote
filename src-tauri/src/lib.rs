@@ -23,6 +23,60 @@ use logging::{
 use std::time::Instant;
 use tauri::Manager;
 
+#[cfg(feature = "ocr")]
+macro_rules! app_invoke_handler {
+    () => {
+        tauri::generate_handler![
+            commands::app::get_app_info,
+            commands::credentials::set_deepseek_api_key,
+            commands::credentials::get_deepseek_credential_status,
+            commands::credentials::clear_deepseek_api_key,
+            commands::deepseek::analyze_exhibition_text,
+            commands::deepseek::test_deepseek_connection,
+            commands::exhibitions::create_confirmed_exhibition,
+            commands::exhibitions::get_exhibition,
+            commands::exhibitions::list_exhibitions,
+            commands::exhibitions::list_calendar_exhibitions,
+            commands::exhibitions::update_exhibition,
+            commands::exhibitions::set_exhibition_lifecycle,
+            commands::exhibitions::set_exhibition_archived,
+            commands::exhibitions::delete_exhibition,
+            commands::settings::get_app_settings,
+            commands::settings::update_app_settings,
+            commands::startup::get_startup_status,
+            commands::attachments::stage_source_image,
+            commands::attachments::discard_source_image_draft,
+            commands::attachments::list_exhibition_source_images,
+            commands::attachments::read_exhibition_attachment
+        ]
+    };
+}
+
+#[cfg(not(feature = "ocr"))]
+macro_rules! app_invoke_handler {
+    () => {
+        tauri::generate_handler![
+            commands::app::get_app_info,
+            commands::credentials::set_deepseek_api_key,
+            commands::credentials::get_deepseek_credential_status,
+            commands::credentials::clear_deepseek_api_key,
+            commands::deepseek::analyze_exhibition_text,
+            commands::deepseek::test_deepseek_connection,
+            commands::exhibitions::create_confirmed_exhibition,
+            commands::exhibitions::get_exhibition,
+            commands::exhibitions::list_exhibitions,
+            commands::exhibitions::list_calendar_exhibitions,
+            commands::exhibitions::update_exhibition,
+            commands::exhibitions::set_exhibition_lifecycle,
+            commands::exhibitions::set_exhibition_archived,
+            commands::exhibitions::delete_exhibition,
+            commands::settings::get_app_settings,
+            commands::settings::update_app_settings,
+            commands::startup::get_startup_status
+        ]
+    };
+}
+
 fn initialize_paths_and_logging(
     paths: Result<AppPaths, durable_fs::StorageError>,
 ) -> Result<AppPaths, RecoveryReason> {
@@ -88,25 +142,7 @@ pub fn run() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
-            commands::app::get_app_info,
-            commands::credentials::set_deepseek_api_key,
-            commands::credentials::get_deepseek_credential_status,
-            commands::credentials::clear_deepseek_api_key,
-            commands::deepseek::analyze_exhibition_text,
-            commands::deepseek::test_deepseek_connection,
-            commands::exhibitions::create_confirmed_exhibition,
-            commands::exhibitions::get_exhibition,
-            commands::exhibitions::list_exhibitions,
-            commands::exhibitions::list_calendar_exhibitions,
-            commands::exhibitions::update_exhibition,
-            commands::exhibitions::set_exhibition_lifecycle,
-            commands::exhibitions::set_exhibition_archived,
-            commands::exhibitions::delete_exhibition,
-            commands::settings::get_app_settings,
-            commands::settings::update_app_settings,
-            commands::startup::get_startup_status
-        ])
+        .invoke_handler(app_invoke_handler!())
         .build(tauri::generate_context!())
         .expect("error while building ExhibitionNote")
         .run(|_, event| {

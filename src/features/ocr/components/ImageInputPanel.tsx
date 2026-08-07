@@ -7,6 +7,7 @@ import type {
 } from "../runtime/contracts";
 import { isSupportedImageMime } from "../model/inputValidation";
 import { OcrReviewPanel } from "./OcrReviewPanel";
+import { discardSourceImageDraft, stageSourceImage } from "../api/imageDrafts";
 
 type EnabledRuntime = Extract<OcrRuntimeAvailability, { enabled: true }>;
 
@@ -17,6 +18,7 @@ type ImageItem = {
   phase: OcrProgressPhase | null;
   result: OcrResult | null;
   error: string | null;
+  draftId: string | null;
 };
 
 const phaseLabels: Record<OcrProgressPhase, string> = {
@@ -30,23 +32,38 @@ interface Props {
   runtime: EnabledRuntime;
   text: string;
   onTextChange: (text: string) => void;
+  onDraftStaged?: (draftId: string) => void;
+  onDraftRemoved?: (draftId: string) => void;
 }
 
-export function ImageInputPanel({ runtime, text, onTextChange }: Props) {
+export function ImageInputPanel({
+  runtime,
+  text,
+  onTextChange,
+  onDraftStaged = () => undefined,
+  onDraftRemoved = () => undefined,
+}: Props) {
   const [items, setItems] = useState<ImageItem[]>([]);
   const [latestResult, setLatestResult] = useState<OcrResult | null>(null);
   const client = useRef<Promise<OcrClient> | null>(null);
   const textRef = useRef(text);
+  const activeRef = useRef(true);
+  const removedIds = useRef(new Set<string>());
 
   useEffect(() => {
     textRef.current = text;
   }, [text]);
 
   useEffect(
-    () => () => {
-      for (const item of items)
-        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
-      if (client.current) void client.current.then((value) => value.dispose());
+    () => {
+      activeRef.current = true;
+      return () => {
+        activeRef.current = false;
+        for (const item of items)
+          if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+        if (client.current)
+          void client.current.then((value) => value.dispose());
+      };
     },
     // Image URLs are individually revoked on removal; this captures the final list on unmount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -89,6 +106,24 @@ export function ImageInputPanel({ runtime, text, onTextChange }: Props) {
     );
   }
 
+  async function stageAndRecognize(item: ImageItem): Promise<void> {
+    try {
+      const draft = await stageSourceImage(item.file);
+      if (!activeRef.current || removedIds.current.has(item.id)) {
+        await discardSourceImageDraft(draft.draftId).catch(() => undefined);
+        return;
+      }
+      update(item.id, { draftId: draft.draftId, error: null });
+      onDraftStaged(draft.draftId);
+      await recognize({ ...item, draftId: draft.draftId });
+    } catch {
+      update(item.id, {
+        phase: null,
+        error: "图片暂存失败，请检查格式和大小后重试。",
+      });
+    }
+  }
+
   function addFiles(files: File[]): void {
     for (const file of files) {
       const item: ImageItem = {
@@ -101,9 +136,10 @@ export function ImageInputPanel({ runtime, text, onTextChange }: Props) {
         phase: null,
         result: null,
         error: null,
+        draftId: null,
       };
       setItems((current) => [...current, item]);
-      void recognize(item);
+      void stageAndRecognize(item);
     }
   }
 
@@ -147,13 +183,25 @@ export function ImageInputPanel({ runtime, text, onTextChange }: Props) {
                 {item.error ? <p role="alert">{item.error}</p> : null}
                 <div className="action-row">
                   {item.error ? (
-                    <button onClick={() => void recognize(item)} type="button">
+                    <button
+                      onClick={() =>
+                        void (item.draftId
+                          ? recognize(item)
+                          : stageAndRecognize(item))
+                      }
+                      type="button"
+                    >
                       重试识别
                     </button>
                   ) : null}
                   <button
                     onClick={() => {
+                      removedIds.current.add(item.id);
                       if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+                      if (item.draftId) {
+                        void discardSourceImageDraft(item.draftId);
+                        onDraftRemoved(item.draftId);
+                      }
                       setItems((current) =>
                         current.filter(({ id }) => id !== item.id),
                       );

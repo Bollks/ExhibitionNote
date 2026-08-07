@@ -3,13 +3,15 @@ use crate::db::exhibition_repository::{ExhibitionDto, ExhibitionListQuery, Exhib
 use crate::domain::exhibition::CreateConfirmedExhibitionRequestDto;
 use crate::error::CommandErrorDto;
 use crate::services::deepseek::DeepSeekRuntime;
+#[cfg(not(feature = "ocr"))]
+use crate::services::exhibitions::create_confirmed_exhibition as create_record;
 use crate::services::exhibitions::{
     DeleteExhibitionRequestDto, DeleteExhibitionResultDto, ExhibitionServiceError,
     SetExhibitionArchivedRequestDto, SetExhibitionLifecycleRequestDto, UpdateExhibitionRequestDto,
-    create_confirmed_exhibition as create_record, delete_exhibition as delete_record,
-    get_exhibition as get_record, list_calendar_exhibitions as list_calendar_records,
-    list_exhibitions as list_records, set_exhibition_archived as archive_record,
-    set_exhibition_lifecycle as lifecycle_record, update_exhibition as update_record,
+    delete_exhibition as delete_record, get_exhibition as get_record,
+    list_calendar_exhibitions as list_calendar_records, list_exhibitions as list_records,
+    set_exhibition_archived as archive_record, set_exhibition_lifecycle as lifecycle_record,
+    update_exhibition as update_record,
 };
 use crate::state::AppState;
 use chrono::NaiveDate;
@@ -32,6 +34,20 @@ pub async fn create_confirmed_exhibition(
     request: CreateConfirmedExhibitionRequestDto,
 ) -> Result<ExhibitionDto, CommandErrorDto> {
     let services = ready(&state).await?;
+    #[cfg(feature = "ocr")]
+    return crate::services::exhibitions::create_confirmed_exhibition_with_images(
+        &services.database,
+        &services.write_gate,
+        &services.image_drafts,
+        &services.generation.attachments,
+        request,
+        Some(&deepseek.receipts),
+        &SystemClock,
+        &UuidV7Generator,
+    )
+    .await
+    .map_err(map_error);
+    #[cfg(not(feature = "ocr"))]
     create_record(
         &services.database,
         &services.write_gate,
