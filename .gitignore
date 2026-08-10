@@ -5,6 +5,7 @@
 # JavaScript dependencies and generated output
 /node_modules/
 /dist/
+/artifacts/builds/
 /.vite/
 /.cache/
 *.tsbuildinfo

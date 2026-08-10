@@ -1,0 +1,7 @@
+{
+  "enabled": false,
+  "model": "PP-OCRv6_small",
+  "schemaVersion": 1,
+  "reportSha256": null,
+  "failedGates": ["not_measured"]
+}

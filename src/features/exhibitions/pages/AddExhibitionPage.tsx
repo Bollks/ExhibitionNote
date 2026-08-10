@@ -12,6 +12,9 @@ import { ExhibitionReviewStep } from "../../extraction/components/ExhibitionRevi
 import { TextSourceStep } from "../../extraction/components/TextSourceStep";
 import { getAppSettings, updateAppSettings } from "../../settings/api/settings";
 import type { AppSettings } from "../../../shared/contracts/settings";
+import { ocrRuntime } from "../../../config/features";
+import { ImageInputPanel } from "../../ocr/components/ImageInputPanel";
+import { discardSourceImageDraft } from "../../ocr/api/imageDrafts";
 import { createConfirmedExhibition } from "../api/exhibitions";
 import { ExhibitionFieldsForm } from "../components/ExhibitionFieldsForm";
 import { emptyExhibitionInput } from "../model/defaultExhibition";
@@ -43,6 +46,24 @@ export function AddExhibitionPage() {
   const [manual, setManual] = useState(false);
   const [flow, dispatch] = useReducer(addFlowReducer, initialAddFlowState);
   const [error, setError] = useState<string>();
+  const [sourceImageDraftIds, setSourceImageDraftIds] = useState<string[]>([]);
+  const sourceImageDraftIdsRef = useRef<string[]>([]);
+  const savedRef = useRef(false);
+
+  useEffect(() => {
+    sourceImageDraftIdsRef.current = sourceImageDraftIds;
+  }, [sourceImageDraftIds]);
+
+  useEffect(
+    () => () => {
+      if (!savedRef.current) {
+        for (const draftId of sourceImageDraftIdsRef.current) {
+          void discardSourceImageDraft(draftId);
+        }
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     void getAppSettings()
@@ -70,8 +91,9 @@ export function AddExhibitionPage() {
               const created = await createConfirmedExhibition({
                 exhibition,
                 provenance: { kind: "manual" },
-                sourceImageDraftIds: [],
+                sourceImageDraftIds,
               });
+              savedRef.current = true;
               navigate(`/exhibitions/${created.id}`);
             } catch (caught) {
               submitting.current = false;
@@ -91,10 +113,12 @@ export function AddExhibitionPage() {
           receipt={flow.receipt}
           text={flow.text}
           timeZone={settings.defaultTimeZone}
+          sourceImageDraftIds={sourceImageDraftIds}
           onBack={() => dispatch({ type: "BACK_TO_SOURCE" })}
           onSaving={() => dispatch({ type: "CONFIRM_SAVE" })}
           onSaveFailed={() => dispatch({ type: "SAVE_FAILED" })}
           onSaved={(exhibitionId) => {
+            savedRef.current = true;
             dispatch({ type: "SAVE_SUCCEEDED", exhibitionId });
             navigate(`/exhibitions/${exhibitionId}`);
           }}
@@ -108,6 +132,23 @@ export function AddExhibitionPage() {
     flow.phase === "editing_source" ? (flow.error?.message ?? null) : null;
   return (
     <section className="content-panel">
+      {ocrRuntime.enabled ? (
+        <ImageInputPanel
+          runtime={ocrRuntime}
+          text={sourceText}
+          onTextChange={(text) => dispatch({ type: "EDIT_TEXT", text })}
+          onDraftStaged={(draftId) =>
+            setSourceImageDraftIds((current) =>
+              current.includes(draftId) ? current : [...current, draftId],
+            )
+          }
+          onDraftRemoved={(draftId) =>
+            setSourceImageDraftIds((current) =>
+              current.filter((value) => value !== draftId),
+            )
+          }
+        />
+      ) : null}
       <TextSourceStep
         analyzing={flow.phase === "analyzing"}
         error={sourceError}

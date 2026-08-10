@@ -1,0 +1,6 @@
+{
+  "build": {
+    "beforeBuildCommand": "pnpm build:ocr:release",
+    "frontendDist": "../dist"
+  }
+}

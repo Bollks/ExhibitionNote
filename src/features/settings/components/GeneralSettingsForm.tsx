@@ -94,10 +94,10 @@ export function GeneralSettingsForm({
         className="backup-policy"
         aria-labelledby="backup-policy-heading"
       >
-        <h2 id="backup-policy-heading">自动备份（后续功能）</h2>
+        <h2 id="backup-policy-heading">自动备份策略</h2>
         <p className="settings-help">
-          自动备份功能将在后续阶段启用。计划每 24
-          小时备份一次，下面的数字决定旧备份保留多少份。
+          应用每 30 分钟检查一次；距离上次成功自动备份满 24
+          小时后创建新备份。下面的数字决定旧备份保留多少份。
         </p>
         <div className="retention-grid">
           {retentionFields.map(({ key, label, help }) => {

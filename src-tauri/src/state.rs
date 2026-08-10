@@ -5,9 +5,14 @@ use crate::write_gate::DataWriteGate;
 use std::sync::Arc;
 
 pub struct RuntimeServices {
+    pub paths: crate::app_paths::AppPaths,
     pub generation: GenerationLayout,
     pub database: Database,
     pub write_gate: Arc<DataWriteGate>,
+    pub backup_running: Arc<std::sync::atomic::AtomicBool>,
+    pub import_sessions: Arc<crate::transfer::ImportSessionRegistry>,
+    #[cfg(feature = "ocr")]
+    pub image_drafts: Arc<crate::services::image_drafts::ImageDraftRegistry>,
 }
 
 pub enum RuntimeMode {

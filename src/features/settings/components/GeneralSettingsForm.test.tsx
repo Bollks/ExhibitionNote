@@ -53,10 +53,11 @@ describe("GeneralSettingsForm", () => {
     ).toBeVisible();
   });
 
-  it("explains that retention controls belong to the later backup feature", () => {
+  it("explains the active automatic and safety retention policy", () => {
     render(<GeneralSettingsForm initialSettings={settings} onSave={vi.fn()} />);
 
-    expect(screen.getByText("自动备份（后续功能）")).toBeVisible();
+    expect(screen.getByText("自动备份策略")).toBeVisible();
+    expect(screen.getByText(/每 30 分钟检查一次/)).toBeVisible();
     expect(
       screen.getByText(/最近若干个不同日期，各保留当天最新的一份/),
     ).toBeVisible();

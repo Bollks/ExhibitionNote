@@ -8,6 +8,12 @@ import {
   setExhibitionLifecycle,
 } from "../api/exhibitions";
 import { ExhibitionStatusBadge } from "../components/ExhibitionStatusBadge";
+import { ocrRuntime } from "../../../config/features";
+import {
+  listExhibitionSourceImages,
+  type ExhibitionAttachment,
+} from "../../ocr/api/imageDrafts";
+import { StoredAttachmentImage } from "../../ocr/components/StoredAttachmentImage";
 
 function errorMessage(error: unknown): string {
   if (
@@ -26,6 +32,7 @@ export function ExhibitionDetailPage() {
   const navigate = useNavigate();
   const [exhibition, setExhibition] = useState<Exhibition>();
   const [error, setError] = useState<string>();
+  const [attachments, setAttachments] = useState<ExhibitionAttachment[]>([]);
   useEffect(() => {
     if (!id) return;
     let active = true;
@@ -39,6 +46,12 @@ export function ExhibitionDetailPage() {
     return () => {
       active = false;
     };
+  }, [id]);
+  useEffect(() => {
+    if (!id || !ocrRuntime.enabled) return;
+    void listExhibitionSourceImages(id)
+      .then(setAttachments)
+      .catch(() => undefined);
   }, [id]);
 
   async function act(action: () => Promise<Exhibition>) {
@@ -101,6 +114,19 @@ export function ExhibitionDetailPage() {
         <section>
           <h2>备注</h2>
           <p className="preserve-lines">{exhibition.notes}</p>
+        </section>
+      ) : null}
+      {attachments.length ? (
+        <section>
+          <h2>原始图片</h2>
+          <div className="stored-attachment-grid">
+            {attachments.map((attachment) => (
+              <StoredAttachmentImage
+                attachment={attachment}
+                key={attachment.id}
+              />
+            ))}
+          </div>
         </section>
       ) : null}
       <div className="action-row">

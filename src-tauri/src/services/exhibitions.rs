@@ -145,6 +145,122 @@ pub async fn create_confirmed_exhibition(
     Ok(created)
 }
 
+#[cfg(feature = "ocr")]
+#[allow(clippy::too_many_arguments)]
+pub async fn create_confirmed_exhibition_with_images(
+    database: &Database,
+    write_gate: &Arc<DataWriteGate>,
+    image_drafts: &Arc<crate::services::image_drafts::ImageDraftRegistry>,
+    attachments_root: &Path,
+    mut request: CreateConfirmedExhibitionRequestDto,
+    receipt_registry: Option<&Arc<DeepSeekReceiptRegistry>>,
+    clock: &dyn Clock,
+    ids: &dyn IdGenerator,
+) -> Result<ExhibitionDto, ExhibitionServiceError> {
+    request
+        .validate_and_normalize()
+        .map_err(ExhibitionServiceError::Validation)?;
+    let now = clock
+        .now_ms()
+        .map_err(|_| ExhibitionServiceError::Persistence)?;
+    let permit = write_gate.acquire().await;
+    write_gate
+        .verify(&permit)
+        .map_err(|_| ExhibitionServiceError::Persistence)?;
+    let operation_id = ids.next_id();
+    let draft_lease = image_drafts
+        .reserve_many(&request.source_image_draft_ids, operation_id)
+        .map_err(|_| {
+            ExhibitionServiceError::Validation(BTreeMap::from([(
+                "sourceImageDraftIds".into(),
+                "invalid_or_unavailable_draft".into(),
+            )]))
+        })?;
+    let (attachment_count, attachment_bytes) =
+        crate::db::exhibition_repository::attachment_storage_stats(database)
+            .await
+            .map_err(map_repository)?;
+    let database_bytes = std::fs::metadata(database.path())
+        .map_err(|_| ExhibitionServiceError::Persistence)?
+        .len();
+    if database_bytes > 12 * 1024 * 1024
+        || attachment_count + draft_lease.drafts().len() as u64 > 1_998
+    {
+        return Err(ExhibitionServiceError::Validation(BTreeMap::from([(
+            "sourceImageDraftIds".into(),
+            "local_dataset_limit_reached".into(),
+        )])));
+    }
+    let (created_via, extraction_model, extraction_schema_version, receipt_lease) =
+        match request.provenance {
+            CreationProvenanceDto::Manual => (CreatedVia::Manual, None, None, None),
+            CreationProvenanceDto::DeepSeek { receipt_id } => {
+                let registry = receipt_registry.ok_or(ExhibitionServiceError::FeatureNotReady)?;
+                let source_hash: [u8; 32] =
+                    Sha256::digest(request.exhibition.original_text.as_bytes()).into();
+                let lease = registry
+                    .reserve(receipt_id, operation_id, source_hash, Instant::now())
+                    .map_err(|_| ExhibitionServiceError::InvalidExtractionReceipt)?;
+                (
+                    CreatedVia::DeepseekConfirmed,
+                    Some(lease.trusted_model().to_owned()),
+                    Some(i64::from(lease.trusted_schema_version())),
+                    Some(lease),
+                )
+            }
+        };
+    let record = NewExhibitionRecord {
+        id: operation_id,
+        exhibition: request.exhibition,
+        created_via,
+        lifecycle_status: LifecycleStatus::Active,
+        archived_at_ms: None,
+        extraction_model,
+        extraction_schema_version,
+        confirmed_at_ms: now,
+        revision: 1,
+        created_at_ms: now,
+        updated_at_ms: now,
+    };
+    let published = crate::services::attachment_store::publish_drafts(
+        draft_lease.drafts(),
+        operation_id,
+        attachments_root,
+        now,
+    )
+    .map_err(|_| ExhibitionServiceError::Persistence)?;
+    let new_attachment_bytes = published
+        .records
+        .iter()
+        .map(|record| record.file_size)
+        .sum::<u64>();
+    if database_bytes + attachment_bytes + new_attachment_bytes > 1024 * 1024 * 1024 {
+        published.compensate();
+        return Err(ExhibitionServiceError::Validation(BTreeMap::from([(
+            "sourceImageDraftIds".into(),
+            "local_dataset_limit_reached".into(),
+        )])));
+    }
+    let created = match crate::db::exhibition_repository::create_exhibition_with_attachments(
+        database,
+        record,
+        published.records.clone(),
+    )
+    .await
+    {
+        Ok(created) => created,
+        Err(error) => {
+            published.compensate();
+            return Err(map_repository(error));
+        }
+    };
+    if let Some(lease) = receipt_lease {
+        lease.consume_after_commit();
+    }
+    draft_lease.consume_after_database_commit();
+    Ok(created)
+}
+
 pub async fn get_exhibition(
     database: &Database,
     id: Uuid,

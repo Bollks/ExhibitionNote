@@ -45,10 +45,10 @@
 - [x] [01 — Foundation and Application Shell](2026-07-31-exhibition-note-01-foundation-shell.md)
 - [x] [02 — Durable Local Data Core](2026-07-31-exhibition-note-02-local-data-core.md)
 - [x] [03 — Exhibition Management and Calendar](2026-07-31-exhibition-note-03-exhibition-calendar.md)
-- [ ] [04 — DeepSeek Extraction and Confirmation](2026-07-31-exhibition-note-04-deepseek-confirmation.md)
-- [ ] [05 — Conditional Local OCR](2026-07-31-exhibition-note-05-conditional-ocr.md)
-- [ ] [06 — Backup and Restore](2026-07-31-exhibition-note-06-backup-restore.md)
-- [ ] [07 — Import, Export, Packaging, and Release](2026-07-31-exhibition-note-07-transfer-release.md)
+- [x] [04 — DeepSeek Extraction and Confirmation](2026-07-31-exhibition-note-04-deepseek-confirmation.md)
+- [x] [05 — Conditional Local OCR](2026-07-31-exhibition-note-05-conditional-ocr.md)（门槛结论：暂不随基础版发布）
+- [x] [06 — Backup and Restore](2026-07-31-exhibition-note-06-backup-restore.md)
+- [x] [07 — Import, Export, Packaging, and Release](2026-07-31-exhibition-note-07-transfer-release.md)（自动验收完成，安装体验待集中人工核验）
 
 每份计划完成时软件都必须保持可启动、可测试。OCR 门槛失败是第 5 份计划的有效结果：此时基础构建继续进入第 6、7 份计划，图片入口和 OCR 资源保持关闭。
 

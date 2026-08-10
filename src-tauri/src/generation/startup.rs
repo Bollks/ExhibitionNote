@@ -20,6 +20,7 @@ pub enum RecoveryReason {
     UnsupportedMarkerVersion,
     MissingOrInvalidGeneration,
     StartupFailed,
+    RestartRequired,
 }
 
 impl RecoveryReason {
@@ -31,6 +32,7 @@ impl RecoveryReason {
             Self::UnsupportedMarkerVersion => "unsupported_marker_version",
             Self::MissingOrInvalidGeneration => "missing_or_invalid_generation",
             Self::StartupFailed => "startup_failed",
+            Self::RestartRequired => "restart_required",
         }
     }
 }
@@ -92,6 +94,8 @@ pub async fn reconcile_startup_with_hook<F>(
 where
     F: FnMut(StartupBoundary) -> Result<(), StorageError>,
 {
+    crate::generation::restore_journal::reconcile_interrupted_restore(paths)
+        .map_err(|_| StartupError::storage())?;
     at_boundary(StartupBoundary::Discover).map_err(|_| StartupError::storage())?;
     let generation = match discover(paths) {
         GenerationDiscovery::FirstRun => {
@@ -115,10 +119,35 @@ where
     let database = open_database(generation.database.clone())
         .await
         .map_err(|_| StartupError::database())?;
+    #[cfg(feature = "ocr")]
+    {
+        let referenced = crate::db::exhibition_repository::all_attachment_relative_paths(&database)
+            .await
+            .map_err(|_| StartupError::database())?;
+        crate::services::attachment_store::quarantine_orphan_files(
+            &generation.attachments,
+            paths.quarantine(),
+            &referenced,
+        )
+        .map_err(|_| StartupError::storage())?;
+    }
+    #[cfg(feature = "ocr")]
+    let image_drafts = std::sync::Arc::new(
+        crate::services::image_drafts::ImageDraftRegistry::open(
+            paths.staging().join("image-drafts"),
+            paths.quarantine(),
+        )
+        .map_err(|_| StartupError::storage())?,
+    );
     Ok(RuntimeServices {
+        paths: paths.clone(),
         generation,
         database,
         write_gate: DataWriteGate::new(),
+        backup_running: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        import_sessions: std::sync::Arc::new(crate::transfer::ImportSessionRegistry::default()),
+        #[cfg(feature = "ocr")]
+        image_drafts,
     })
 }
 

@@ -1,5 +1,8 @@
 #![allow(dead_code, unused_imports)]
 
+#[path = "../src/artifact/mod.rs"]
+mod artifact;
+
 #[path = "../src/app_paths.rs"]
 mod app_paths;
 #[path = "../src/clock.rs"]
@@ -16,6 +19,8 @@ mod generation;
 mod services;
 #[path = "../src/state.rs"]
 mod state;
+#[path = "../src/transfer/mod.rs"]
+mod transfer;
 #[path = "../src/write_gate.rs"]
 mod write_gate;
 

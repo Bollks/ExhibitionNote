@@ -1,6 +1,12 @@
 pub mod app;
+pub mod app_directories;
+#[cfg(feature = "ocr")]
+pub mod attachments;
+pub mod backup;
 pub mod credentials;
 pub mod deepseek;
 pub mod exhibitions;
+pub mod restore;
 pub mod settings;
 pub mod startup;
+pub mod transfer;

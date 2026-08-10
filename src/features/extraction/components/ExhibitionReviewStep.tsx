@@ -16,6 +16,7 @@ interface Props {
   onSaving: () => void;
   onSaveFailed: () => void;
   onSaved: (exhibitionId: string) => void;
+  sourceImageDraftIds?: string[];
 }
 
 export function ExhibitionReviewStep({
@@ -27,6 +28,7 @@ export function ExhibitionReviewStep({
   onSaving,
   onSaveFailed,
   onSaved,
+  sourceImageDraftIds = [],
 }: Props) {
   return (
     <section>
@@ -53,7 +55,7 @@ export function ExhibitionReviewStep({
             const created = await createConfirmedExhibition({
               exhibition,
               provenance: { kind: "deepseek", receiptId: receipt.receiptId },
-              sourceImageDraftIds: [],
+              sourceImageDraftIds,
             });
             onSaved(created.id);
           } catch (error) {

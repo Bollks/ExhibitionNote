@@ -1,4 +1,6 @@
 use crate::db::Database;
+#[cfg(feature = "ocr")]
+use crate::domain::attachment::{ExhibitionAttachmentDto, NewAttachmentRecord, StoredAttachment};
 use crate::domain::exhibition::{
     ConfirmedExhibitionInputDto, CreatedVia, DateKind, LifecycleStatus,
 };
@@ -143,6 +145,96 @@ pub async fn create_exhibition(
         .await
         .map_err(|_| ExhibitionRepositoryError::Persistence)?;
     Ok(created)
+}
+
+#[cfg(feature = "ocr")]
+pub async fn create_exhibition_with_attachments(
+    database: &Database,
+    record: NewExhibitionRecord,
+    attachments: Vec<NewAttachmentRecord>,
+) -> Result<ExhibitionDto, ExhibitionRepositoryError> {
+    let created = dto_from_new(&record);
+    database
+        .connection
+        .call(move |connection| -> rusqlite::Result<()> {
+            let transaction = connection.transaction()?;
+            transaction.execute(
+                "INSERT INTO exhibitions (id, name, date_kind, start_date, end_date_inclusive, time_zone, venue_name, address, opening_hours_text, ticket_price_text, original_text, source_url, notes, created_via, lifecycle_status, archived_at_ms, extraction_model, extraction_schema_version, confirmed_at_ms, revision, created_at_ms, updated_at_ms) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)",
+                params![record.id.to_string(), record.exhibition.name, date_kind_text(record.exhibition.date_kind), record.exhibition.start_date, record.exhibition.end_date_inclusive, record.exhibition.time_zone, record.exhibition.venue_name, record.exhibition.address, record.exhibition.opening_hours_text, record.exhibition.ticket_price_text, record.exhibition.original_text, record.exhibition.source_url, record.exhibition.notes, created_via_text(record.created_via), lifecycle_text(record.lifecycle_status), record.archived_at_ms, record.extraction_model, record.extraction_schema_version, record.confirmed_at_ms, record.revision, record.created_at_ms, record.updated_at_ms],
+            )?;
+            for attachment in attachments {
+                transaction.execute(
+                    "INSERT INTO exhibition_attachments (id, exhibition_id, kind, relative_path, mime_type, width, height, file_size, sha256, created_at_ms) VALUES (?1, ?2, 'source_image', ?3, 'image/webp', ?4, ?5, ?6, ?7, ?8)",
+                    params![attachment.id.to_string(), attachment.exhibition_id.to_string(), attachment.relative_path, attachment.width, attachment.height, attachment.file_size, attachment.sha256, attachment.created_at_ms],
+                )?;
+            }
+            transaction.commit()
+        })
+        .await
+        .map_err(|_| ExhibitionRepositoryError::Persistence)?;
+    Ok(created)
+}
+
+#[cfg(feature = "ocr")]
+pub async fn list_exhibition_attachments(
+    database: &Database,
+    exhibition_id: Uuid,
+) -> Result<Vec<ExhibitionAttachmentDto>, ExhibitionRepositoryError> {
+    let exhibition_id = exhibition_id.to_string();
+    database.connection.call(move |connection| -> rusqlite::Result<Vec<ExhibitionAttachmentDto>> {
+        let mut statement = connection.prepare("SELECT id, exhibition_id, mime_type, width, height, file_size, sha256 FROM exhibition_attachments WHERE exhibition_id=?1 ORDER BY created_at_ms, id")?;
+        statement.query_map([exhibition_id], |row| Ok(ExhibitionAttachmentDto {
+            id: parse_uuid(row.get(0)?, 0)?, exhibition_id: parse_uuid(row.get(1)?, 1)?, mime_type: row.get(2)?, width: row.get(3)?, height: row.get(4)?, file_size: row.get(5)?, sha256: row.get(6)?,
+        }))?.collect()
+    }).await.map_err(|_| ExhibitionRepositoryError::Persistence)
+}
+
+#[cfg(feature = "ocr")]
+pub async fn get_attachment(
+    database: &Database,
+    attachment_id: Uuid,
+) -> Result<StoredAttachment, ExhibitionRepositoryError> {
+    let attachment_id = attachment_id.to_string();
+    database.connection.call(move |connection| -> rusqlite::Result<Option<StoredAttachment>> {
+        connection.query_row("SELECT id, exhibition_id, mime_type, width, height, file_size, sha256, relative_path FROM exhibition_attachments WHERE id=?1", [attachment_id], |row| Ok(StoredAttachment {
+            dto: ExhibitionAttachmentDto { id: parse_uuid(row.get(0)?, 0)?, exhibition_id: parse_uuid(row.get(1)?, 1)?, mime_type: row.get(2)?, width: row.get(3)?, height: row.get(4)?, file_size: row.get(5)?, sha256: row.get(6)? },
+            relative_path: row.get(7)?,
+        })).optional()
+    }).await.map_err(|_| ExhibitionRepositoryError::Persistence)?.ok_or(ExhibitionRepositoryError::NotFound)
+}
+
+#[cfg(feature = "ocr")]
+pub async fn attachment_storage_stats(
+    database: &Database,
+) -> Result<(u64, u64), ExhibitionRepositoryError> {
+    database
+        .connection
+        .call(|connection| -> rusqlite::Result<(u64, u64)> {
+            connection.query_row(
+                "SELECT COUNT(*), COALESCE(SUM(file_size), 0) FROM exhibition_attachments",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+        })
+        .await
+        .map_err(|_| ExhibitionRepositoryError::Persistence)
+}
+
+#[cfg(feature = "ocr")]
+pub async fn all_attachment_relative_paths(
+    database: &Database,
+) -> Result<std::collections::HashSet<String>, ExhibitionRepositoryError> {
+    database
+        .connection
+        .call(
+            |connection| -> rusqlite::Result<std::collections::HashSet<String>> {
+                let mut statement =
+                    connection.prepare("SELECT relative_path FROM exhibition_attachments")?;
+                statement.query_map([], |row| row.get(0))?.collect()
+            },
+        )
+        .await
+        .map_err(|_| ExhibitionRepositoryError::Persistence)
 }
 
 pub async fn get_exhibition(

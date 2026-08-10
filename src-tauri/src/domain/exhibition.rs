@@ -77,8 +77,16 @@ impl CreateConfirmedExhibitionRequestDto {
             .validate_and_normalize()
             .err()
             .unwrap_or_default();
+        #[cfg(not(feature = "ocr"))]
         if !self.source_image_draft_ids.is_empty() {
             errors.insert("sourceImageDraftIds".into(), "ocr_not_enabled".into());
+        }
+        #[cfg(feature = "ocr")]
+        if self.source_image_draft_ids.len() > 20 {
+            errors.insert(
+                "sourceImageDraftIds".into(),
+                "too_many_source_images".into(),
+            );
         }
         if errors.is_empty() {
             Ok(())

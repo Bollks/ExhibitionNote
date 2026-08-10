@@ -1,4 +1,12 @@
 #![allow(dead_code, unused_imports)]
+#[path = "../src/artifact/mod.rs"]
+mod artifact;
+#[path = "../src/clock.rs"]
+mod clock;
+#[path = "../src/services/mod.rs"]
+mod services;
+#[path = "../src/transfer/mod.rs"]
+mod transfer;
 
 #[path = "../src/app_paths.rs"]
 mod app_paths;
